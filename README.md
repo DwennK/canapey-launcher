@@ -196,7 +196,7 @@ In **Settings → Controllers → Test controller**, choose **Start test** to vi
 
 ## Quick start
 
-For native development: **Windows 11 x64**, Node.js **24 LTS** (or a supported version from `package.json`, including 22.12+ on the 22.x line), pnpm **12.15.0**, Rust **1.90+**, Visual Studio Build Tools with **Desktop development with C++**, the Windows SDK and WebView2.
+For native development: **Windows 11 x64**, Node.js **24 LTS** (or a supported version from `package.json`, including 22.12+ on the 22.x line), pnpm **12.23.0**, Rust **1.92+**, Visual Studio Build Tools with **Desktop development with C++**, the Windows SDK and WebView2.
 
 ```sh
 git clone https://github.com/DwennK/canapey-launcher.git
