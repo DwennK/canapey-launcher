@@ -168,7 +168,7 @@ defineExpose({ navigate, focusRail, openSearch, closeSearch });
       <div ref="body" class="settings-content" :data-settings-page="route" data-nav-scope="settings-content" tabindex="-1" @focusin="remember" @focusout="leaveContent">
         <div :key="route" class="settings-page"><slot /></div>
       </div>
-      <div class="settings-save" role="status"><Icon v-if="!saveStatus || saveStatus === t('Saved')" name="check" :size="16" />{{ saveStatus || t('Changes save automatically') }}</div>
+      <div class="settings-save" role="status">{{ saveStatus }}</div>
     </section>
   </div>
 </template>
