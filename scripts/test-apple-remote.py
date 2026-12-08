@@ -140,8 +140,16 @@ async def main():
         pending = atv.close()
         if pending:
             await asyncio.gather(*pending)
-        # A second connection must verify the remembered identity.
-        atv = await pyatv.connect(config(credentials), asyncio.get_running_loop())
+        # Reopen the touch session over a new connection using the remembered identity.
+        protocols.clear()
+        with patch.object(CompanionProtocol, "_handle_opack", observe_opack):
+            atv = await pyatv.connect(config(credentials), asyncio.get_running_loop())
+        assert len(protocols) == 1
+        for dimensions in ({}, {"_width": 640}, {"_height": 480}):
+            reply = await protocols[0].exchange_opack(
+                FrameType.E_OPACK, {"_i": "_touchStart", "_t": 2, "_c": dimensions}, timeout=3
+            )
+            assert reply["_c"]["_i"] == 1, reply
         await atv.remote_control.down()
         assert (await receive("action"))["action"] == "down"
         await receive("action")

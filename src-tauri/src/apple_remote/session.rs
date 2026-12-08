@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 pub const MODEL: &str = "AppleTV5,3";
 pub const FLAGS: u64 = 0x10f;
+const DEFAULT_TOUCH_DIMENSION: f64 = 1000.;
 pub fn txt(identity: &Identity) -> BTreeMap<String, String> {
     let digest = format!("{:x}", Sha256::digest(identity.seed));
     let mac = (48..60)
@@ -115,7 +116,7 @@ impl Session {
             held: BTreeSet::new(),
             edge_capable: BTreeSet::new(),
             touch: None,
-            size: (1000., 1000.),
+            size: (DEFAULT_TOUCH_DIMENSION, DEFAULT_TOUCH_DIMENSION),
             volume: 0.5,
         }
     }
@@ -217,8 +218,16 @@ impl Session {
                 _ => {}
             },
             "_touchStart" => {
-                let w = content.get("_width")?.number()?;
-                let h = content.get("_height")?.number()?;
+                let Value::Map(fields) = content else {
+                    return Err(super::Error::Protocol);
+                };
+                let dimension = |key: &str| {
+                    fields
+                        .get(key)
+                        .map_or(Ok(DEFAULT_TOUCH_DIMENSION), Value::number)
+                };
+                let w = dimension("_width")?;
+                let h = dimension("_height")?;
                 if !(1.0..=10000.).contains(&w) || !(1.0..=10000.).contains(&h) {
                     return Err(super::Error::Protocol);
                 }
@@ -289,6 +298,32 @@ impl Drop for Session {
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
+    #[test]
+    fn touch_start_defaults_only_omitted_dimensions() {
+        let mut session = Session::new(Arc::new(|_| {}), 1);
+        let identity = Identity::new();
+        for (content, expected_size) in [
+            (
+                dict([("_width", 640.into()), ("_height", 480.into())]),
+                (640., 480.),
+            ),
+            (dict([("_height", 480.into())]), (1000., 480.)),
+            (dict([("_width", 640.into())]), (640., 1000.)),
+            (dict([]), (1000., 1000.)),
+        ] {
+            let request = dict([("_i", "_touchStart".into()), ("_c", content)]);
+            session.handle(&request, &identity, "test", 1).unwrap();
+            assert_eq!(session.size, expected_size);
+        }
+        for invalid in [
+            dict([("_width", 0.into())]),
+            dict([("_height", "480".into())]),
+            Value::Null,
+        ] {
+            let request = dict([("_i", "_touchStart".into()), ("_c", invalid)]);
+            assert!(session.handle(&request, &identity, "test", 1).is_err());
+        }
+    }
     #[test]
     fn duplicate_edges_and_session_stop_never_validate_twice() {
         let actions = Arc::new(Mutex::new(vec![]));
