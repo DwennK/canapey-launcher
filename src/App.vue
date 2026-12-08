@@ -111,6 +111,7 @@ import { createAudioControls } from "./lib/audio";
 import { selectorColors, type SelectorColor } from "./lib/selector-colors";
 import { backgroundCandidates, generalAmbiances } from "./lib/ambiance";
 import AppCard from "./components/AppCard.vue";
+import SettingsAppIcon from "./components/SettingsAppIcon.vue";
 import { startupMark } from "./lib/startup";
 import { captureShortcut, runRemoteAction } from "./lib/remote-home";
 import { findRemoteBinding } from "./lib/remote-layout";
@@ -2139,10 +2140,9 @@ onUnmounted(() => {
                     >
                       <span class="order-number">{{
                         String(i + 1).padStart(2, "0")
-                      }}</span
-                      ><span
-                        >{{ a.name
-                        }}<small>{{
+                      }}</span>
+                      <SettingsAppIcon :app="a" />
+                      <span>{{ a.name }}<small>{{
                           a.target.kind === "uri"
                             ? t('Web shortcut / URI')
                             : a.source

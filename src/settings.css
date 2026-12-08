@@ -25,7 +25,7 @@
 .settings-page .ambiance-choice > span { font-size: 20px; }
 .settings-page .ambiance-preview { display: none; }
 .settings-page .manage-app { min-height: 88px; }
-.settings-page .manage-name { font-size: 21px; }
+.settings-page .manage-name { min-width: 0; font-size: 21px; overflow-wrap: anywhere; }
 .settings-page .manage-app .icon-button { width: 48px; height: 48px; }
 .settings-page :is(.tv-settings,.apple-remote,.remote-config) { max-width: none; }
 .settings-panel .settings-page .tv-heading :is(h3, svg) { display: none; }
