@@ -11,51 +11,73 @@ import { appDescription } from './lib/app-identity';
 import { isVacuumTube, registerYouTube } from './lib/youtube';
 const YouTubeSetup = defineAsyncComponent(() => import('./components/YouTubeSetup.vue'));
 const siloTile: Tile = { id: 'catalog-silo', name: 'Silo', theme: 'silo' };
-const siloKey = 'canapey-silo-server';
-const siloAddress = ref(localStorage.getItem(siloKey) ?? '');
+const rommTile: Tile = { id: 'catalog-romm', name: 'RomM', theme: 'launchbox' };
+type ServerApp = 'silo' | 'romm';
+const serverKey = (app: ServerApp) => `canapey-${app}-server`;
+const savedServer = (app: ServerApp) => localStorage.getItem(serverKey(app)) ?? '';
+const serverApp = ref<ServerApp>('silo');
+const serverAddress = ref('');
+const serverError = ref('');
+const serverEditing = ref(false);
+const serverOpening = ref(false);
 const siloRow = ref<InstanceType<typeof SiloRow>>();
-const siloServer = ref(siloAddress.value);
-const siloError = ref('');
-const siloEditing = ref(false);
-const siloOpening = ref(false);
-async function configureSilo(error = '', editAddress = !error) {
-  siloError.value = error;
-  siloEditing.value = editAddress;
-  await openPanel('silo');
+const siloServer = ref(savedServer('silo'));
+
+async function configureServer(app: ServerApp, error = '', editAddress = !error) {
+  serverApp.value = app;
+  serverError.value = error;
+  serverEditing.value = editAddress;
+  await openPanel(app);
   await nextTick();
-  focusElement(panelRoot.value?.querySelector<HTMLElement>('[data-silo-primary]') ?? undefined);
+  focusElement(panelRoot.value?.querySelector<HTMLElement>('[data-server-primary]') ?? undefined);
 }
-async function editSiloAddress() {
+function loadServerAddress(app: ServerApp) {
+  serverAddress.value = savedServer(app) || (app === 'romm' ? 'https://arcade.omegamedia.cc/' : '');
+}
+async function editServerAddress(app: ServerApp) {
   await closePanel();
-  siloAddress.value = localStorage.getItem(siloKey) ?? '';
-  await configureSilo();
+  loadServerAddress(app);
+  await configureServer(app);
 }
 function resumeSilo(contentId: string) {
-  siloAddress.value = siloServer.value;
-  void openSilo(contentId);
+  serverAddress.value = siloServer.value;
+  void openServer('silo', contentId);
 }
-async function openSilo(contentId?: string) {
-  if (siloOpening.value) return;
-  if (!siloAddress.value.trim()) return configureSilo();
+async function openServer(app: ServerApp, contentId?: string) {
+  if (serverOpening.value) return;
+  if (!serverAddress.value.trim()) return configureServer(app);
   let url: URL;
   try {
-    url = new URL(siloAddress.value.trim());
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+    url = new URL(serverAddress.value.trim());
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
+        ['tauri.localhost', 'asset.localhost', 'ipc.localhost'].includes(url.hostname))
       throw new Error();
   } catch {
-    await configureSilo(t('Enter a valid HTTP or HTTPS server address.'), true);
+    await configureServer(app, t('Enter a valid HTTP or HTTPS server address.'), true);
     return;
   }
-  siloOpening.value = true;
+  if (app === 'romm' && url.protocol === 'http:' && !/^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(url.hostname)) {
+    await configureServer(app, t('Use HTTPS for gamepad support on a remote RomM server.'), true);
+    return;
+  }
+  serverOpening.value = true;
   try {
-    localStorage.setItem(siloKey, url.href);
-    siloServer.value = url.href;
-    siloAddress.value = url.href;
-    if (panel.value === 'silo') await closePanel();
-    await api.openSilo(url.href, contentId);
+    localStorage.setItem(serverKey(app), url.href);
+    serverAddress.value = url.href;
+    if (app === 'silo') siloServer.value = url.href;
+    if (panel.value === app) await closePanel();
+    if (app === 'silo') await api.openSilo(url.href, contentId);
+    else await api.openRomM(url.href);
   } catch (error) {
-    await configureSilo(native.value ? t('Could not open your Silo server.') : String(error instanceof Error ? error.message : error));
-  } finally { siloOpening.value = false; }
+    await configureServer(app, native.value ? serverFailure(app) : String(error instanceof Error ? error.message : error));
+  } finally { serverOpening.value = false; }
+}
+function serverFailure(app: ServerApp) {
+  return app === 'silo' ? t('Could not open your Silo server.') : t('Could not open your RomM server.');
+}
+function serverUnavailable(app: ServerApp) {
+  loadServerAddress(app);
+  void configureServer(app, serverFailure(app));
 }
 const youtubeDetected = ref<AppEntry | null>(null);
 const youtubeBusy = ref(false);
@@ -208,6 +230,7 @@ type Panel =
   | "confirm"
   | "quick"
   | "move"
+  | "romm"
   | "silo"
   | "youtube";
 interface Tile {
@@ -476,6 +499,7 @@ const homeTiles = computed(() => {
   if (apps.length && !youtube) visible.push(youtubeTile);
   const position = Math.min(settings.library.siloHomePosition ?? visible.length, visible.length);
   visible.splice(position, 0, siloTile);
+  visible.splice(Math.min(settings.library.rommHomePosition ?? visible.length, visible.length), 0, rommTile);
   return visible;
 });
 const libraryCards = computed(() => {
@@ -484,6 +508,7 @@ const libraryCards = computed(() => {
     apps.map(app => ({ ...appTile(app), category: categoryFor(app, settings.library), favorite: favorite(app.id) }));
   if (!apps.some(isVacuumTube)) cards.push({ ...youtubeTile, category: 'video', favorite: false });
   cards.push({ ...siloTile, category: 'video', favorite: false });
+  cards.push({ ...rommTile, category: 'games', favorite: false });
   return cards;
 });
 const libraryGroups = computed(() =>
@@ -495,7 +520,7 @@ const tiles = computed<Tile[]>(() => {
     if (!apps.length) return homeTiles.value;
     return [...homeTiles.value, { id: 'library', name: t('All apps'), theme: 'home', special: 'library' }];
   }
-  if (!apps.length) return [...initialTiles(), siloTile];
+  if (!apps.length) return [...initialTiles(), siloTile, rommTile];
   return libraryGroups.value[libraryFilter.value];
 });
 const current = computed<Tile>(() => tiles.value[Math.max(0, Math.min(selected.value, tiles.value.length - 1))]
@@ -588,20 +613,20 @@ watch(() => [panel.value, width.value, height.value], async () => {
 const quickApp = computed(() =>
   config.value.apps.find((a) => a.id === quickId.value),
 );
-const movingSilo = computed(() => quickId.value === siloTile.id);
-const quickCard = computed(() => movingSilo.value ? siloTile : quickApp.value);
+const quickServerTile = computed(() => [siloTile, rommTile].find(tile => tile.id === quickId.value));
+const quickCard = computed(() => quickServerTile.value ?? quickApp.value);
 function hasCardActions(tile?: Tile) {
-  return !!tile && (!!tile.entry || tile.id === siloTile.id);
+  return !!tile && (!!tile.entry || tile.id === siloTile.id || tile.id === rommTile.id);
 }
 const quickSession = computed(() =>
   sessions.value.find((s) => s.appId === quickId.value),
 );
 const quickIndex = computed(() =>
-  movingSilo.value
-    ? homeTiles.value.findIndex(tile => tile.id === siloTile.id)
+  quickServerTile.value
+    ? homeTiles.value.findIndex(tile => tile.id === quickId.value)
     : config.value.apps.findIndex(app => app.id === quickId.value),
 );
-const moveCount = computed(() => movingSilo.value ? homeTiles.value.length : config.value.apps.length);
+const moveCount = computed(() => quickServerTile.value ? homeTiles.value.length : config.value.apps.length);
 const cardHold = new CardHold((holding) => (holdingCard.value = holding));
 const cancelHold = () => cardHold.cancel();
 function beginAccept(source: string) {
@@ -651,7 +676,7 @@ async function openQuick(index: number) {
   await openPanel("quick");
 }
 async function openQuickApp() {
-  const tile = movingSilo.value ? siloTile : quickApp.value && appTile(quickApp.value);
+  const tile = quickServerTile.value ?? (quickApp.value && appTile(quickApp.value));
   if (!tile) return;
   await closePanel();
   await activate(tile);
@@ -667,10 +692,14 @@ function removeQuick() {
   );
 }
 async function moveQuick(delta: number) {
-  if (movingSilo.value) {
+  if (quickServerTile.value) {
     const position = quickIndex.value + delta;
     if (position < 0 || position >= moveCount.value) return;
-    config.value.settings.library.siloHomePosition = position;
+    const reordered = [...homeTiles.value];
+    reordered.splice(quickIndex.value, 1);
+    reordered.splice(position, 0, quickServerTile.value);
+    config.value.settings.library.siloHomePosition = reordered.findIndex(tile => tile.id === siloTile.id);
+    config.value.settings.library.rommHomePosition = reordered.findIndex(tile => tile.id === rommTile.id);
     await persist();
   } else await moveApp(quickIndex.value, delta);
   await nextTick();
@@ -907,9 +936,11 @@ async function acceptConfirm() {
   });
 }
 async function activate(tile = current.value, youtubeChecked = false) {
-  if (tile.id === siloTile.id) {
-    siloAddress.value = localStorage.getItem(siloKey) ?? '';
-    await openSilo();
+  if (tile.id === siloTile.id || tile.id === rommTile.id) {
+    const app = tile.id === siloTile.id ? 'silo' : 'romm';
+    loadServerAddress(app);
+    if (!savedServer(app)) await configureServer(app);
+    else await openServer(app);
     return;
   }
   if (!youtubeChecked && (tile.catalog || (tile.entry && isVacuumTube(tile.entry)))) {
@@ -1600,7 +1631,8 @@ onMounted(async () => {
     if (b.warning) notify(b.warning);
     startupMark("subscribeStart");
     stopNative = await api.subscribe({
-      siloUnavailable: () => { void configureSilo(t('Could not open your Silo server.')); },
+      siloUnavailable: () => serverUnavailable('silo'),
+      rommUnavailable: () => serverUnavailable('romm'),
       navigationSound: enabled => {
         config.value.settings.sound = enabled;
         lastSaved.settings.sound = enabled;
@@ -1917,7 +1949,7 @@ onUnmounted(() => {
           ref="panelRoot"
           class="panel"
           :class="{
-            compact: ['power', 'confirm', 'session', 'repair', 'silo'].includes(panel),
+            compact: ['power', 'confirm', 'session', 'repair', 'silo', 'romm'].includes(panel),
             'audio-panel': panel === 'audio',
             'settings-panel': panel === 'settings',
             'picker-panel': panel === 'add',
@@ -1930,7 +1962,7 @@ onUnmounted(() => {
           role="dialog"
           aria-modal="true"
           :aria-label="
-            panel === 'silo' ? 'Silo' : panel === 'repair' ? t('Locate application') : panel === 'youtube' ? 'YouTube' : panel === 'audio'
+            panel === 'romm' ? 'RomM' : panel === 'silo' ? 'Silo' : panel === 'repair' ? t('Locate application') : panel === 'youtube' ? 'YouTube' : panel === 'audio'
               ? t('Quick controls')
               : panel === 'quick'
                 ? t('Actions for {0}', [quickCard?.name])
@@ -1958,7 +1990,7 @@ onUnmounted(() => {
               <span class="eyebrow">{{ panel === 'quick' || panel === 'move' ? 'APPLICATION' : 'CANAPEY' }}</span>
               <h2>
                 {{
-                  panel === 'silo' ? 'Silo' : panel === 'repair' ? t('Locate application') : panel === 'youtube' ? 'YouTube' : panel === "audio"
+                  panel === 'romm' ? 'RomM' : panel === 'silo' ? 'Silo' : panel === 'repair' ? t('Locate application') : panel === 'youtube' ? 'YouTube' : panel === "audio"
                     ? t('Quick controls')
                     : panel === "quick"
                       ? quickCard?.name
@@ -1982,19 +2014,19 @@ onUnmounted(() => {
               <Icon name="close" />
             </button>
           </div>
-          <form v-if="panel === 'silo'" class="silo-setup" @submit.prevent="openSilo()">
-            <p v-if="siloError" role="alert">{{ siloError }}</p>
-            <template v-if="siloEditing">
-              <label for="silo-server">{{ t('Silo server address') }}</label>
+          <form v-if="panel === 'silo' || panel === 'romm'" class="silo-setup" @submit.prevent="openServer(serverApp)">
+            <p v-if="serverError" role="alert">{{ serverError }}</p>
+            <template v-if="serverEditing">
+              <label :for="`${serverApp}-server`">{{ serverApp === 'silo' ? t('Silo server address') : t('RomM server address') }}</label>
               <div class="silo-address">
-                <input id="silo-server" v-model="siloAddress" data-silo-primary type="text" inputmode="url" placeholder="https://silo.example.org" autocomplete="off" spellcheck="false" />
-                <button type="button" class="icon-button" :aria-label="t('On-screen keyboard')" @click="keyboardFor('#silo-server')"><Icon name="keyboard" /></button>
+                <input :id="`${serverApp}-server`" v-model="serverAddress" data-server-primary type="text" inputmode="url" :placeholder="`https://${serverApp}.example.org`" autocomplete="off" spellcheck="false" />
+                <button type="button" class="icon-button" :aria-label="t('On-screen keyboard')" @click="keyboardFor(`#${serverApp}-server`)"><Icon name="keyboard" /></button>
               </div>
-              <button class="primary-button" type="submit">{{ t('Open Silo') }}</button>
+              <button class="primary-button" type="submit">{{ serverApp === 'silo' ? t('Open Silo') : t('Open RomM') }}</button>
             </template>
             <template v-else>
-              <button class="primary-button" data-silo-primary type="submit">{{ t('Retry') }}</button>
-              <button type="button" class="small-button" @click="configureSilo()">{{ t('Change server address') }}</button>
+              <button class="primary-button" data-server-primary type="submit">{{ t('Retry') }}</button>
+              <button type="button" class="small-button" @click="configureServer(serverApp)">{{ t('Change server address') }}</button>
             </template>
             <button type="button" class="small-button" @click="closePanel">{{ t('Return to Canapey') }}</button>
           </form>
@@ -2060,9 +2092,9 @@ onUnmounted(() => {
                 <Icon name="search" /><span>{{ t('Locate application') }}</span>
               </button>
               <button @click="openPanel('move')">
-                <Icon name="right" /><span>{{ movingSilo ? t('Move on Home') : t('Move') }}</span>
+                <Icon name="right" /><span>{{ quickServerTile ? t('Move on Home') : t('Move') }}</span>
               </button>
-              <button v-if="movingSilo" @click="editSiloAddress">
+              <button v-if="quickServerTile" @click="editServerAddress(quickId === siloTile.id ? 'silo' : 'romm')">
                 <Icon name="edit" /><span>{{ t('Change server address') }}</span>
               </button>
               <button v-if="quickApp" class="danger action-remove" @click="removeQuick">
@@ -2074,7 +2106,7 @@ onUnmounted(() => {
             <p class="panel-intro">
               {{ quickCard.name }} · Position {{ quickIndex + 1 }} {{ t('of') }} {{ moveCount }}
             </p>
-            <p v-if="!movingSilo" class="note">{{ t('Moving a card switches sorting to “My order”.') }}</p>
+            <p v-if="!quickServerTile" class="note">{{ t('Moving a card switches sorting to “My order”.') }}</p>
             <div class="quick-actions power-options">
               <button :disabled="quickIndex <= 0" @click="moveQuick(-1)">
                 <Icon name="back" /><span>{{ t('Move earlier') }}</span>

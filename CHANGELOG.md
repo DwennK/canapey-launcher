@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Open a configurable RomM server in full screen, browse and play with its gamepad controls, and return to Canapey with Home.
+
 - Show app-specific descriptions on Home before and after import. Custom apps show their name alone.
 - Resume up to five in-progress Silo movies and episodes directly from Home with episode artwork and watch progress.
 

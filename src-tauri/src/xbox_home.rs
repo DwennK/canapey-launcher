@@ -91,7 +91,7 @@ pub fn start(app: tauri::AppHandle) {
             let state = app.state::<State>();
             let settings = state.config.lock().unwrap().settings.clone();
             let controller_testing = state.controller_test.load(Ordering::SeqCst);
-            let background = !crate::platform::foreground_is_ours();
+            let background = !crate::platform::launcher_in_foreground(&app);
             let monitor = app.state::<XboxHomeState>();
             let mut m = monitor.0.lock().unwrap();
             m.status.available = input.guide_available;

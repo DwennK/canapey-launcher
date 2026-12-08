@@ -43,6 +43,8 @@ pub struct LibraryPreferences {
     pub sort: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub silo_home_position: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub romm_home_position: Option<usize>,
 }
 impl Default for LibraryPreferences {
     fn default() -> Self {
@@ -51,6 +53,7 @@ impl Default for LibraryPreferences {
             categories: HashMap::new(),
             sort: "custom".into(),
             silo_home_position: None,
+            romm_home_position: None,
         }
     }
 }

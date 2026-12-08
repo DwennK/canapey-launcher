@@ -76,6 +76,11 @@ pub fn show_home(app: &tauri::AppHandle) {
 }
 fn return_to_launcher(app: &tauri::AppHandle, preserve_panel: bool) {
     let started = Instant::now();
+    if let Some(romm) = app.get_webview_window("romm") {
+        #[cfg(windows)]
+        crate::hosted::mute_game(&romm, true);
+        let _ = romm.hide();
+    }
     if let Some(silo) = app.get_webview_window("silo") {
         let _ =
             silo.eval("document.querySelectorAll('video,audio').forEach(media => media.pause())");
@@ -1127,7 +1132,7 @@ pub fn run() {
                 artwork_started.elapsed().as_millis(),
                 config.apps.len()
             );
-            app.manage(crate::silo::SiloState::default());
+            app.manage(crate::hosted::HostedWindows::default());
             app.manage(State {
                 config: Mutex::new(config.clone()),
                 config_save: Mutex::new(()),
@@ -1200,6 +1205,7 @@ pub fn run() {
         .invoke_handler({
             let main_commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
             crate::silo::open_silo,
+            crate::hosted::open_romm,
             crate::silo::silo_continue_watching,
             crate::tv_desktop::tv_status,
             crate::tv_desktop::tv_discover,

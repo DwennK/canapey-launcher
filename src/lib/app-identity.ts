@@ -10,6 +10,7 @@ const knownApps = new Map<string, KnownApp>([
   ['spotify', { description: 'Listen to music and podcasts on Spotify.', logo: '/brands/spotify.png' }],
   ['steam', { description: 'Play games from your Steam library.', logo: '/brands/steam.svg' }],
   ['plezy', { description: 'Stream your Plex or Jellyfin library with Plezy.', logo: '/brands/plezy.svg' }],
+  ['romm', { description: 'Browse and play games from your RomM server.' }],
   ['silo', { description: 'Watch movies and series from your Silo server.', logo: '/brands/silo.svg' }],
   ['internet', { description: 'Browse the web on your TV.' }],
   ['launchbox', { description: 'Browse and launch your game collection with LaunchBox.' }],

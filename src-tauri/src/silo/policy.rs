@@ -1,7 +1,7 @@
 use url::Url;
 
 pub fn address(value: &str) -> Result<Url, String> {
-    let url = Url::parse(value).map_err(|_| "Invalid Silo address.")?;
+    let url = Url::parse(value).map_err(|_| "Invalid server address.")?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()
         || !url.username().is_empty()
@@ -13,7 +13,7 @@ pub fn address(value: &str) -> Result<Url, String> {
             Some("tauri.localhost" | "asset.localhost" | "ipc.localhost")
         )
     {
-        return Err("Invalid Silo address.".into());
+        return Err("Invalid server address.".into());
     }
     Ok(url)
 }

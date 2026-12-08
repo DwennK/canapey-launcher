@@ -10,6 +10,7 @@ export interface LibraryPreferences {
   categories: Record<string, AppCategory>;
   sort: LibrarySort;
   siloHomePosition?: number;
+  rommHomePosition?: number;
 }
 export const defaultLibrary = (): LibraryPreferences => ({ favorites: [], categories: {}, sort: 'custom' });
 export function normalizeLibrary(value: unknown): LibraryPreferences {
@@ -21,6 +22,7 @@ export function normalizeLibrary(value: unknown): LibraryPreferences {
     result.categories = Object.fromEntries(Object.entries(input.categories).filter(([id, category]) => id.length > 0 && id.length <= 100 && Object.hasOwn(categories, category)).slice(0, 250));
   }
   if (typeof input.siloHomePosition === 'number' && Number.isSafeInteger(input.siloHomePosition) && input.siloHomePosition >= 0) result.siloHomePosition = input.siloHomePosition;
+  if (typeof input.rommHomePosition === 'number' && Number.isSafeInteger(input.rommHomePosition) && input.rommHomePosition >= 0) result.rommHomePosition = input.rommHomePosition;
   if (input.sort && ['custom', 'name', 'category'].includes(input.sort)) result.sort = input.sort;
   return result;
 }

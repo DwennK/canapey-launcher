@@ -845,6 +845,11 @@
   "Silo server address": "Silo server address",
   "On-screen keyboard": "On-screen keyboard",
   "In Silo, Previous and Next rewind and fast-forward the current video using your Silo skip intervals.": "In Silo, Previous and Next rewind and fast-forward the current video using your Silo skip intervals.",
+  "Browse and play games from your RomM server.": "Browse and play games from your RomM server.",
+  "RomM server address": "RomM server address",
+  "Use HTTPS for gamepad support on a remote RomM server.": "Use HTTPS for gamepad support on a remote RomM server.",
+  "Could not open your RomM server.": "Could not open your RomM server.",
+  "Open RomM": "Open RomM",
   "Open Silo": "Open Silo",
   "Retry": "Retry",
   "Change server address": "Change server address"

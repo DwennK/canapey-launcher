@@ -94,12 +94,8 @@ pub fn supported() -> Result<(), String> {
     }
     Ok(())
 }
-pub fn foreground_is_ours() -> bool {
-    unsafe {
-        let mut pid = 0;
-        GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
-        pid == std::process::id()
-    }
+pub fn launcher_in_foreground(app: &tauri::AppHandle) -> bool {
+    foreground_webview(app, "main").is_some()
 }
 // WebView2's focused child and its foreground top-level window have different HWNDs.
 pub fn foreground_webview(app: &tauri::AppHandle, label: &str) -> Option<tauri::WebviewWindow> {
@@ -665,7 +661,7 @@ pub fn start_controller(app: tauri::AppHandle) {
         publish(&gilrs, active);
         loop {
             let now = start.elapsed().as_millis() as u64;
-            let foreground = foreground_is_ours();
+            let foreground = launcher_in_foreground(&app);
             let state = app.state::<crate::runtime::State>();
             let mut testing = state.controller_test.load(Ordering::SeqCst);
             if testing && !foreground {

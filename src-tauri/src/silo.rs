@@ -1,42 +1,7 @@
 //! Silo owns authentication and playback. Only the launcher can create this window.
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Url};
 
-#[derive(Default)]
-pub struct SiloState(tokio::sync::Mutex<Option<Url>>);
-
-fn present(window: &tauri::WebviewWindow) -> Result<(), String> {
-    window.set_fullscreen(true).map_err(|e| e.to_string())?;
-    window
-        .show()
-        .and_then(|_| window.unminimize())
-        .and_then(|_| window.set_focus())
-        .map_err(|e| e.to_string())?;
-    #[cfg(windows)]
-    if let Ok(handle) = window.hwnd() {
-        crate::platform::focus(handle.0 as isize);
-    }
-    window.as_ref().set_focus().map_err(|e| e.to_string())
-}
-
-async fn window_for(app: &AppHandle, url: &Url) -> Result<tauri::WebviewWindow, String> {
-    crate::platform::supported()?;
-    let state = app.state::<SiloState>();
-    let mut current = state.0.lock().await;
-    if let Some(window) = app.get_webview_window("silo") {
-        if current.as_ref() == Some(url) {
-            return Ok(window);
-        }
-        window.destroy().map_err(|e| e.to_string())?;
-    }
-    #[cfg(windows)]
-    {
-        let window = windows::open(app, url).await?;
-        *current = Some(url.clone());
-        Ok(window)
-    }
-    #[cfg(not(windows))]
-    Err("Silo requires Windows.".into())
-}
+use crate::hosted::{present, window_for, Service};
 
 #[tauri::command]
 pub async fn open_silo(
@@ -49,7 +14,7 @@ pub async fn open_silo(
         .as_deref()
         .map(|id| crate::silo_policy::watch_url(&url, id))
         .transpose()?;
-    let window = window_for(&app, &url).await?;
+    let window = window_for(&app, Service::Silo, &url).await?;
     if let Some(target) = target {
         window.navigate(target).map_err(|e| e.to_string())?;
     }
@@ -62,7 +27,7 @@ pub async fn silo_continue_watching(
     server: String,
 ) -> Result<serde_json::Value, String> {
     let url = crate::silo_policy::address(&server)?;
-    let window = window_for(&app, &url).await?;
+    let window = window_for(&app, Service::Silo, &url).await?;
     #[cfg(windows)]
     return windows::continue_watching(&window, &url).await;
     #[cfg(not(windows))]

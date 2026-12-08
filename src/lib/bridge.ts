@@ -163,6 +163,9 @@ export interface SiloCard {
 export const openSilo = (server: string, contentId?: string): Promise<void> =>
   native ? invoke('open_silo', { server, contentId }) : unavailable();
 
+export const openRomM = (server: string): Promise<void> =>
+  native ? invoke('open_romm', { server }) : unavailable();
+
 export async function siloContinueWatching(server: string): Promise<SiloCard[] | null> {
   if (!native) return [];
   const result = await invoke<unknown>('silo_continue_watching', { server });
@@ -177,6 +180,7 @@ export async function siloContinueWatching(server: string): Promise<SiloCard[] |
 }
 export async function subscribe(handlers: {
   siloUnavailable: () => void;
+  rommUnavailable: () => void;
   navigationSound: (enabled: boolean) => void;
   action: (v: Action) => void;
   appleInput: (v: {action: Action; connection: number}) => void;
@@ -198,6 +202,7 @@ export async function subscribe(handlers: {
     return () => window.removeEventListener("storage", syncSound);
   }
   const stops = await Promise.all([
+    listen('romm-unavailable', handlers.rommUnavailable),
     listen('silo-unavailable', handlers.siloUnavailable),
     listen<{action: Action; connection: number}>("apple-input", e => handlers.appleInput(e.payload)),
     listen<Action>("input", (e) => handlers.action(e.payload)),

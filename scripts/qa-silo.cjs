@@ -252,6 +252,58 @@ async function checkSiloOrder(page) {
   assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('saved-config')).settings.library.sort), 'name');
 }
 
+async function checkRomM(page) {
+  const tile = page.getByRole('button', { name: 'RomM', exact: true });
+  const press = async action => page.evaluate(action => qa.emit('input', action), action);
+  async function confirm() {
+    await press('accept-down');
+    await press('accept-up');
+  }
+  async function selectTile() {
+    await page.locator('.app-card:focus').waitFor();
+    for (let i = 0; i < 20 && !await tile.evaluate(el => el === document.activeElement); i++)
+      await press('right');
+    await tile.and(page.locator(':focus')).waitFor();
+  }
+  await selectTile();
+  await confirm();
+  const address = page.getByLabel('RomM server address');
+  await address.and(page.locator(':focus')).waitFor();
+  assert.equal(await address.inputValue(), 'https://arcade.omegamedia.cc/');
+  await page.waitForFunction(() => !document.querySelector('.panel-enter-active'));
+  if (process.env.SILO_QA_SHOTS)
+    await page.screenshot({path: process.env.SILO_QA_SHOTS + '/romm-' + page.viewportSize().width + '.png', animations:'disabled'});
+  await address.fill('http://games.test');
+  await address.press('Enter');
+  await page.getByRole('alert').getByText(/Use HTTPS/).waitFor();
+  await address.fill('https://games.test/arcade/');
+  await press('down');
+  // The on-screen keyboard button shares the address row.
+  const open = page.getByRole('button', {name:'Open RomM'});
+  if (!await open.evaluate(el => el === document.activeElement)) await press('down');
+  await open.and(page.locator(':focus')).waitFor();
+  await confirm();
+  await page.waitForFunction(() => qa.rommCalls[0] === 'https://games.test/arcade/');
+  await page.evaluate(() => qa.emit('home', false));
+  await tile.and(page.locator(':focus')).waitFor();
+  await page.reload();
+  await selectTile();
+  await confirm();
+  await page.waitForFunction(() => qa.rommCalls[0] === 'https://games.test/arcade/');
+  await page.evaluate(() => qa.emit('romm-unavailable'));
+  await page.getByText('Could not open your RomM server.').waitFor();
+  await page.getByRole('button', {name:'Change server address'}).click();
+  await address.fill('https://second.test/');
+  await address.press('Enter');
+  await page.waitForFunction(() => qa.rommCalls.at(-1) === 'https://second.test/');
+  await tile.click({button:'right'});
+  await page.getByRole('button', {name:'Change server address'}).click();
+  assert.equal(await address.inputValue(), 'https://second.test/');
+  await page.getByRole('button', {name:'Return to Canapey'}).click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('canapey-silo-server')), null);
+  await press('left');
+}
+
 async function launcher(browser, url, width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
   try {
@@ -263,6 +315,7 @@ async function launcher(browser, url, width, height) {
         calls: [],
         cards: [],
         resumed: [],
+        rommCalls: [],
         emit(name, value) {
           callbacks.get(events.get(name))?.({ payload: value });
         },
@@ -289,6 +342,10 @@ async function launcher(browser, url, width, height) {
             return args.handler;
           }
           if (cmd === 'silo_continue_watching') return window.qa.cards;
+          if (cmd === 'open_romm') {
+            window.qa.rommCalls.push(args.server);
+            return;
+          }
           if (cmd === 'open_silo') {
             if (args.contentId) window.qa.resumed.push(args.contentId);
             window.qa.calls.push(args.server);
@@ -316,6 +373,7 @@ async function launcher(browser, url, width, height) {
     await page.goto(url);
     await page.locator('.app-card:focus').waitFor();
     const silo = page.getByRole('button', { name: 'Silo', exact: true });
+    await checkRomM(page);
     // Carousel navigation through the normal card entry point, including first-run setup.
     for (let i = 0; i < 15 && !(await silo.evaluate((el) => el === document.activeElement)); i++)
       await page.keyboard.press('ArrowRight');
@@ -458,7 +516,7 @@ async function launcher(browser, url, width, height) {
         await launcher(browser, server.resolvedUrls.local[0], w, h);
       }
       console.log(
-        'PASS: Episode seeking, playback, media shortcuts, track menus, Silo geometry, scroll, restoration, keyboard, modal, repeat, origin and launcher lifecycle fixtures.',
+        'PASS: Episode seeking, playback, media shortcuts, track menus, Silo geometry, scroll, restoration, keyboard, modal, repeat, origin, RomM server setup, controller navigation and launcher lifecycle fixtures.',
       );
     } finally {
       await browser.close();

@@ -4,6 +4,8 @@ mod apple_remote_desktop;
 pub mod audio;
 pub mod config;
 pub mod home_shortcut;
+#[cfg(feature = "desktop")]
+mod hosted;
 pub mod input;
 pub mod model;
 #[cfg(feature = "desktop")]
