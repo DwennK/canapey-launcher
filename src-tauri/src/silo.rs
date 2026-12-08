@@ -8,11 +8,12 @@ pub async fn open_silo(
     app: AppHandle,
     server: String,
     content_id: Option<String>,
+    media_type: Option<String>,
 ) -> Result<(), String> {
     let url = crate::silo_policy::address(&server)?;
     let target = content_id
         .as_deref()
-        .map(|id| crate::silo_policy::watch_url(&url, id))
+        .map(|id| crate::silo_policy::play_url(&url, id, media_type.as_deref()))
         .transpose()?;
     let window = window_for(&app, Service::Silo, &url).await?;
     if let Some(target) = target {

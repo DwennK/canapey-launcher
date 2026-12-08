@@ -4,6 +4,37 @@ const fs = require('node:fs');
 const { chromium } = require('playwright');
 const script = fs.readFileSync(require.resolve('../src-tauri/src/silo/navigation.js'), 'utf8');
 
+async function readSiloCards(context) {
+  const page = await context.newPage();
+  try {
+    const items = [4, 1, 5, 0, 3, 2].map(i => ({
+      type: 'episode', content_id: 'episode-' + i, title: 'Episode ' + i,
+      series_title: 'Series ' + i, season_number: 1, episode_number: i + 1,
+      position_seconds: i === 4 ? 0 : 30 + i, duration_seconds: i === 5 ? null : 100,
+      item_source: i === 3 || i === 4 ? 'next_up' : 'in_progress',
+    }));
+    await page.route('http://silo.test/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/') return route.fulfill({ contentType: 'text/html', body: '<main></main>' });
+      if (path === '/api/v2/home/layout') {
+        return route.fulfill({ json: { sections: [{ section_type: 'continue_watching', id: 'cw' }] } });
+      }
+      assert.equal(path, '/api/v2/home/sections/cw/items');
+      return route.fulfill({ json: { items } });
+    });
+    await page.addInitScript({ path: require.resolve('../src-tauri/src/silo/continue-watching.js') });
+    await page.goto('http://silo.test');
+    return await page.evaluate(async () => {
+      localStorage.setItem('profile_id', 'qa');
+      localStorage.setItem('refresh_token', 'fixture');
+      await fetch('/api/v2/home/layout', { headers: { Authorization: 'fixture', 'X-Profile-Id': 'qa' } });
+      return window.canapeyContinueWatching();
+    });
+  } finally {
+    await page.close();
+  }
+}
+
 async function navigation(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
@@ -411,30 +442,37 @@ async function launcher(browser, url, width, height) {
     await page.waitForFunction(() => qa.calls[0] === 'http://silo.test:8090/');
     const episodes = page.locator('.silo-row button');
     assert.equal(await episodes.count(), 0);
-    await page.evaluate(() => {
-      qa.cards = Array.from({ length: 6 }, (_, i) => ({
-        id: 'episode-' + i, title: 'Episode ' + i, series: 'Series ' + i,
-        season: 1, episode: i + 1, percent: 30 + i, image: '',
-      }));
+    const siloCards = await readSiloCards(context);
+    assert.deepEqual(siloCards.map(card => card.percent), [0, 31, 0, 30, 0]);
+    await page.evaluate(cards => {
+      qa.cards = cards;
       qa.emit('home', false);
-    });
+    }, siloCards);
     await episodes.first().waitFor();
-    assert.equal(await episodes.count(), 5);
+    assert.deepEqual(await episodes.evaluateAll(els => els.map(el => el.dataset.focusKey)),
+      [4, 1, 5, 0, 3].map(i => 'silo:episode-' + i));
+    assert.equal(await episodes.locator('.silo-progress').count(), 2);
+    assert.equal(await episodes.first().getAttribute('aria-label'), 'Open Series 4 · S01E05 · Episode 4');
     await page.keyboard.press('ArrowDown');
     await page.waitForFunction(() => document.activeElement.matches('.silo-episode'));
     await page.keyboard.press('ArrowDown');
     await page.locator('.cards.grid .app-card:focus').waitFor();
     await page.keyboard.press('ArrowUp');
     await page.locator('.silo-episode:focus').waitFor();
-    await page.keyboard.press('ArrowLeft');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    assert.equal(await episodes.first().locator('.silo-progress').count(), 0);
+    if (process.env.SILO_QA_SHOTS)
+      await page.screenshot({path: process.env.SILO_QA_SHOTS + '/continue-' + width + '.png', animations: 'disabled'});
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => qa.resumed[0] === 'episode-4');
     await page.keyboard.press('ArrowRight');
     const picked = page.locator('.silo-episode:focus');
     const contentId = (await picked.getAttribute('data-focus-key')).slice(5);
-    assert.match(await picked.getAttribute('aria-label'), /S01E0[1-5].*% watched/);
+    assert.equal(await picked.getAttribute('aria-label'), 'Resume Series 1 · S01E02 · Episode 1 · 31%');
     assert.equal(await picked.locator('.silo-progress i').evaluate(el => el.style.width),
       (30 + Number(contentId.split('-')[1])) + '%');
     await page.keyboard.press('Enter');
-    assert.deepEqual(await page.evaluate(() => qa.resumed), [contentId]);
+    assert.deepEqual(await page.evaluate(() => qa.resumed), ['episode-4', contentId]);
     await page.keyboard.press('ArrowUp');
     await page.locator('.cards .app-card:focus:not(.silo-episode)').waitFor();
     await page.evaluate(() => { qa.cards = []; qa.emit('home', false); });

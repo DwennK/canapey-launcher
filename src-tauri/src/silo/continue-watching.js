@@ -61,13 +61,13 @@
     const section = layout.sections.find(row => row.section_type === 'continue_watching');
     if (!section || !current()) return [];
     const row = await read('/api/v2/home/sections/' + encodeURIComponent(section.id) + '/items');
-    const items = row.items.filter(item =>
-      ['episode', 'movie'].includes(item.type) && typeof item.content_id === 'string' &&
-      item.position_seconds > 0 && item.duration_seconds > item.position_seconds);
+    const items = row.items.filter(item => typeof item?.content_id === 'string' && item.content_id);
     const cards = await Promise.all(items.slice(0, 5).map(async item => ({
-      id: item.content_id, title: item.title, series: item.series_title ?? '',
+      id: item.content_id, type: item.type, title: item.title, series: item.series_title ?? '',
       season: item.season_number ?? null, episode: item.episode_number ?? null,
-      percent: Math.max(1, Math.min(99, Math.round(100 * item.position_seconds / item.duration_seconds))),
+      percent: item.item_source !== 'next_up' && item.position_seconds > 0 && item.duration_seconds > 0
+        ? Math.max(1, Math.min(100, Math.round(100 * item.position_seconds / item.duration_seconds)))
+        : 0,
       image: await thumbnail(item.backdrop_is_episode_still || !item.poster_is_episode_still
         ? item.backdrop_url || item.poster_url : item.poster_url || item.backdrop_url, signal),
     })));

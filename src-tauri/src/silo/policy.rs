@@ -18,7 +18,7 @@ pub fn address(value: &str) -> Result<Url, String> {
     Ok(url)
 }
 
-pub fn watch_url(server: &Url, id: &str) -> Result<Url, String> {
+pub fn play_url(server: &Url, id: &str, media_type: Option<&str>) -> Result<Url, String> {
     if id.is_empty()
         || id.len() > 512
         || id == "."
@@ -29,11 +29,19 @@ pub fn watch_url(server: &Url, id: &str) -> Result<Url, String> {
     {
         return Err("Invalid Silo content ID.".into());
     }
-    let mut url = server.join("/watch/").map_err(|e| e.to_string())?;
+    let path = match media_type {
+        Some("movie" | "episode") | None => "/watch/",
+        Some("ebook") => "/reader/ebook/",
+        _ => "/item/",
+    };
+    let mut url = server.join(path).map_err(|e| e.to_string())?;
     url.path_segments_mut()
         .map_err(|_| "Invalid Silo address.")?
         .pop_if_empty()
         .push(id);
+    if media_type == Some("audiobook") {
+        url.set_query(Some("play=1"));
+    }
     Ok(url)
 }
 
@@ -64,13 +72,22 @@ mod tests {
     #[test]
     fn playback_uses_one_content_segment_on_the_configured_server() {
         let server = address("https://silo.example:8090/web/").unwrap();
-        let watch = watch_url(&server, "episode:test?x#y").unwrap();
+        let watch = play_url(&server, "episode:test?x#y", Some("episode")).unwrap();
         assert_eq!(
             watch.as_str(),
             "https://silo.example:8090/watch/episode:test%3Fx%23y"
         );
         for id in ["", ".", "..", "/other", "https://other.example/"] {
-            assert!(watch_url(&server, id).is_err());
+            assert!(play_url(&server, id, None).is_err());
+        }
+        for (kind, target) in [
+            ("movie", "/watch/example"),
+            ("ebook", "/reader/ebook/example"),
+            ("audiobook", "/item/example?play=1"),
+            ("series", "/item/example"),
+        ] {
+            let url = play_url(&server, "example", Some(kind)).unwrap();
+            assert_eq!(url, server.join(target).unwrap());
         }
     }
 

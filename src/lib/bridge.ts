@@ -157,11 +157,11 @@ export const imageUrl = (path: string | null | undefined) =>
         : ""
     : "";
 export interface SiloCard {
-  id: string; title: string; series: string; season: number | null; episode: number | null;
+  id: string; type: string; title: string; series: string; season: number | null; episode: number | null;
   percent: number; image: string;
 }
-export const openSilo = (server: string, contentId?: string): Promise<void> =>
-  native ? invoke('open_silo', { server, contentId }) : unavailable();
+export const openSilo = (server: string, card?: SiloCard): Promise<void> =>
+  native ? invoke('open_silo', { server, contentId: card?.id, mediaType: card?.type }) : unavailable();
 
 export const openRomM = (server: string): Promise<void> =>
   native ? invoke('open_romm', { server }) : unavailable();
@@ -172,7 +172,7 @@ export async function siloContinueWatching(server: string): Promise<SiloCard[] |
   if (result === null) return null;
   if (!Array.isArray(result)) return [];
   return result.slice(0, 5).filter((item): item is SiloCard =>
-    item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.series === 'string' &&
+    item && typeof item.id === 'string' && typeof item.type === 'string' && typeof item.title === 'string' && typeof item.series === 'string' &&
     [item.season, item.episode].every(n => n === null || Number.isSafeInteger(n)) &&
     Number.isInteger(item.percent) && item.percent >= 0 && item.percent <= 100
   ).map(item => ({ ...item, image: typeof item.image === 'string' && item.image.length <= 256000 &&

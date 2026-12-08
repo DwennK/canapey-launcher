@@ -5,7 +5,7 @@ import { t } from '../lib/i18n';
 import { closestInRow, focusElement } from '../lib/navigation';
 
 const props = defineProps<{ server: string }>();
-const emit = defineEmits<{ resume: [id: string]; apps: []; allApps: [from: HTMLElement] }>();
+const emit = defineEmits<{ resume: [card: SiloCard]; apps: []; allApps: [from: HTMLElement] }>();
 const row = ref<HTMLElement>();
 const cards = ref<SiloCard[]>([]);
 let generation = 0;
@@ -60,6 +60,10 @@ function episodeLabel(card: SiloCard) {
   if (card.season === null || card.episode === null) return card.title;
   return t('S{0}E{1} · {2}', [String(card.season).padStart(2, '0'), String(card.episode).padStart(2, '0'), card.title]);
 }
+function cardLabel(card: SiloCard) {
+  const title = [card.series, episodeLabel(card)].filter(Boolean).join(' · ');
+  return card.percent > 0 ? t('Resume {0} · {1}%', [title, card.percent]) : t('Open {0}', [title]);
+}
 </script>
 
 <template>
@@ -67,11 +71,11 @@ function episodeLabel(card: SiloCard) {
     <h2 id="silo-continue-heading" class="library-heading section-label">{{ t('Continue watching on Silo') }}</h2>
     <div class="cards carousel">
       <button v-for="card in cards" :key="card.id" class="app-card silo-episode"
-        :data-focus-key="'silo:' + card.id" :aria-label="t('Resume {0} · {1}% watched', [[card.series, episodeLabel(card)].filter(Boolean).join(' · '), card.percent])"
-        @click="emit('resume', card.id)">
+        :data-focus-key="'silo:' + card.id" :aria-label="cardLabel(card)"
+        @click="emit('resume', card)">
         <span class="card-visual">
           <img class="card-image" :src="card.image || '/art/silo-card.webp'" alt="" draggable="false" />
-          <span class="silo-progress" aria-hidden="true"><i :style="{ width: card.percent + '%' }" /></span>
+          <span v-if="card.percent > 0" class="silo-progress" aria-hidden="true"><i :style="{ width: card.percent + '%' }" /></span>
         </span>
         <span class="card-caption"><span>{{ card.series || card.title }}</span></span>
         <small v-if="card.series" class="silo-episode-detail">{{ episodeLabel(card) }}</small>

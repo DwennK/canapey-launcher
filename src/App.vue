@@ -40,11 +40,11 @@ async function editServerAddress(app: ServerApp) {
   loadServerAddress(app);
   await configureServer(app);
 }
-function resumeSilo(contentId: string) {
+function resumeSilo(card: api.SiloCard) {
   serverAddress.value = siloServer.value;
-  void openServer('silo', contentId);
+  void openServer('silo', card);
 }
-async function openServer(app: ServerApp, contentId?: string) {
+async function openServer(app: ServerApp, card?: api.SiloCard) {
   if (serverOpening.value) return;
   if (!serverAddress.value.trim()) return configureServer(app);
   let url: URL;
@@ -67,7 +67,7 @@ async function openServer(app: ServerApp, contentId?: string) {
     serverAddress.value = url.href;
     if (app === 'silo') siloServer.value = url.href;
     if (panel.value === app) await closePanel();
-    if (app === 'silo') await api.openSilo(url.href, contentId);
+    if (app === 'silo') await api.openSilo(url.href, card);
     else await api.openRomM(url.href);
   } catch (error) {
     await configureServer(app, native.value ? serverFailure(app) : String(error instanceof Error ? error.message : error));
