@@ -1,13 +1,14 @@
 # Changelog
 
-## 0.12.0 — 2026-12-08
+## 0.12.1 — 2026-12-08
 
 - Browse six apps on the first Home row and scroll down for the rest. Remove app favorites and the separate Library screen.
 - Open a configurable RomM server in full screen, browse and play with its gamepad controls, and return to Canapey with Home.
 - Show app-specific descriptions on Home before and after import. Custom apps show their name alone.
 - Resume up to five in-progress Silo movies and episodes directly from Home with episode artwork and watch progress.
 - Show app logos and Windows icons in Settings → Apps, with initials for missing icons. Give the preferences list the space previously occupied by the autosave reminder.
-- Update the launcher runtime to Tauri 2.13.
+- Keep the iPhone Remote touch session working when the phone omits its width, height or both on reconnect.
+- Update Tauri to 2.13 and refresh Vue, Vite, pnpm and Rust dependencies.
 
 ## 0.11.2 — 2026-11-24
 
