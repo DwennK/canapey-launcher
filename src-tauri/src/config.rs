@@ -173,10 +173,8 @@ mod tests {
         .unwrap();
         let (mut config, warning) = store.load();
         assert!(warning.is_none());
-        assert!(config.settings.library.favorites.is_empty());
         assert_eq!(config.settings.library.sort, "custom");
         assert_eq!(config.settings.last_settings_tab, "display");
-        config.settings.library.favorites.push("steam".into());
         config
             .settings
             .library
@@ -184,13 +182,20 @@ mod tests {
             .insert("steam".into(), "games".into());
         config.settings.library.sort = "name".into();
         config.settings.last_settings_tab = "remote".into();
-        store.save(&config).unwrap();
+        let mut previous = serde_json::to_value(&config).unwrap();
+        previous["settings"]["library"]["favorites"] = serde_json::json!(["steam"]);
+        fs::write(
+            d.path().join("config.json"),
+            serde_json::to_vec(&previous).unwrap(),
+        )
+        .unwrap();
         let (loaded, warning) = store.load();
         assert!(warning.is_none());
         assert_eq!(
-            serde_json::to_value(loaded).unwrap(),
+            serde_json::to_value(&loaded).unwrap(),
             serde_json::to_value(&config).unwrap()
         );
+        store.save(&loaded).unwrap();
         config
             .settings
             .library

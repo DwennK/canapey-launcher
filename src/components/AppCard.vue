@@ -18,7 +18,6 @@ const props = defineProps<{
   suggestion?: boolean;
   suggestionLabel?: string;
   running?: boolean;
-  favorite?: boolean;
   web?: boolean;
   hasOptions?: boolean;
   holding?: boolean;
@@ -114,7 +113,6 @@ onUnmounted(() => {
     class="app-card"
     :class="[theme, { selected, special: !!special }]"
     :aria-label="`${name}${suggestion ? ` — ${suggestionLabel ?? t('add')}` : ''}${running ? t('— running') : ''}`"
-    :aria-description="favorite ? t('Home favorite') : undefined"
     :aria-pressed="selected"
     :tabindex="selected ? 0 : -1"
     :aria-haspopup="hasOptions ? 'dialog' : undefined"
@@ -147,8 +145,8 @@ onUnmounted(() => {
         class="card-hold-progress"
         aria-hidden="true"
       />
-      <span v-if="special === 'add' || special === 'library'" class="add-symbol"
-        ><Icon :name="special === 'library' ? 'grid' : 'plus'" :size="38"
+      <span v-if="special === 'add'" class="add-symbol"
+        ><Icon name="plus" :size="38"
       /></span>
       <span v-else-if="special === 'windows'" class="windows-mark"
         ><i v-for="n in 4" :key="n"
@@ -164,12 +162,11 @@ onUnmounted(() => {
         />
       </span>
       <span v-else class="card-wordmark">
-        <Icon v-if="name === 'Internet'" name="globe" class="brand-icon" />{{ name }}
+        <Icon v-if="name === 'Internet'" name="globe" class="brand-icon" /><span>{{ name }}</span>
       </span>
       <span v-if="web" class="web-label"
         ><Icon name="globe" :size="10" />WEB</span
       >
-      <span v-if="favorite" class="favorite-label">{{ t('Favorite') }}</span>
       <span v-if="running" class="running-dot" :aria-label="t('Running')" />
       <span v-if="suggestion" class="suggestion-label">{{ suggestionLabel ?? t('Add') }}</span>
     </span>

@@ -2,38 +2,18 @@ import { describe, it, expect } from "vitest";
 import { navigate, reconcileSelection } from "../src/lib/navigation";
 
 describe("sofa navigation", () => {
-  it("preserves selection when switching carousel and grid", () => {
-    expect(navigate(3, 9, 4, "carousel", "down")).toEqual({
-      index: 3,
-      view: "grid",
-    });
-    expect(navigate(3, 9, 4, "grid", "up")).toEqual({
-      index: 3,
-      view: "carousel",
-    });
-    expect(navigate(7, 9, 4, "grid", "back")).toEqual({
-      index: 7,
-      view: "carousel",
-    });
+  it("moves within rows without wrapping or advancing along the last row on Down", () => {
+    expect(navigate(7, 9, 4, "down")).toBe(8);
+    expect(navigate(4, 7, 4, "down")).toBe(4);
+    expect(navigate(8, 9, 4, "right")).toBe(8);
+    expect(navigate(4, 9, 4, "left")).toBe(4);
+    expect(navigate(4, 9, 2, "up")).toBe(2);
+    expect(navigate(10, 3, 3, "right")).toBe(2);
+    expect(navigate(0, 0, 4, "down")).toBe(0);
   });
-  it("handles incomplete final rows without losing focus", () => {
-    expect(navigate(7, 9, 4, "grid", "down").index).toBe(8);
-    expect(navigate(8, 9, 4, "grid", "right").index).toBe(8);
-    expect(navigate(4, 9, 4, "grid", "left").index).toBe(4);
-  });
-  it("clamps stale selection after removal and never wraps carousel edges", () => {
-    expect(navigate(10, 3, 4, "carousel", "right").index).toBe(2);
-    expect(navigate(0, 3, 4, "carousel", "left").index).toBe(0);
-    expect(navigate(0, 0, 4, "grid", "down").index).toBe(0);
-  });
-  it("reconciles stored IDs and uses current grid columns after TV resize", () => {
+  it("reconciles stored IDs", () => {
     expect(reconcileSelection(["a", "b"], "b")).toBe(1);
     expect(reconcileSelection(["a", "b"], "removed")).toBe(0);
-    expect(navigate(4, 8, 2, "grid", "up")).toEqual({ index: 2, view: "grid" });
-    expect(navigate(4, 8, 5, "grid", "up")).toEqual({
-      index: 4,
-      view: "carousel",
-    });
   });
 });
 

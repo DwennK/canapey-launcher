@@ -99,7 +99,7 @@ async (page) => {
   await nativeAction('info',true,false);
   assert(await page.locator('.remote-photo').isVisible(),'Focused editor executed a global interface action');
   // Test immediately after configuring: restoring from another app must exit the editor.
-  await nativeAction('info');await page.locator('main.grid-mode').waitFor();
+  await nativeAction('info');await page.locator('.home-scroll .app-card:focus').waitFor();
   await page.locator('.remote-photo').waitFor({state:'hidden'});
   await nativeAction('up');
   // Every interface action is delivered by the native event, without DOM keydown.

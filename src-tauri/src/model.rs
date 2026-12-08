@@ -38,7 +38,6 @@ fn home() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct LibraryPreferences {
-    pub favorites: Vec<String>,
     pub categories: HashMap<String, String>,
     pub sort: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -49,7 +48,6 @@ pub struct LibraryPreferences {
 impl Default for LibraryPreferences {
     fn default() -> Self {
         Self {
-            favorites: vec![],
             categories: HashMap::new(),
             sort: "custom".into(),
             silo_home_position: None,
@@ -258,12 +256,7 @@ impl Config {
         if s.locale.as_deref().is_some_and(|value| value != "en") {
             return Err("Unsupported language.".into());
         }
-        if s.library.favorites.len() > 250
-            || s.library.categories.len() > 250
-            || s.library
-                .favorites
-                .iter()
-                .any(|id| id.is_empty() || !clean(id, 100))
+        if s.library.categories.len() > 250
             || s.library.categories.iter().any(|(id, category)| {
                 id.is_empty()
                     || !clean(id, 100)

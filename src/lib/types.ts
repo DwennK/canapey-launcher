@@ -118,7 +118,7 @@ export const defaults = (): Config => ({
   selectedId: null,
   settings: {
     locale: null,
-    library: { favorites: [], categories: {}, sort: "custom" },
+    library: { categories: {}, sort: "custom" },
     lastSettingsTab: "display",
     fullscreen: true,
     autostart: false,

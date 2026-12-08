@@ -9,8 +9,7 @@ async (page) => {
   const search = p => dialog(p).getByRole('searchbox');
   const button = (p, name) => dialog(p).getByRole('button', {name, exact:true});
   const open = async p => {
-    await p.getByRole('button',{name:'Library',exact:true}).click();
-    await p.getByRole('button',{name:'Add',exact:true}).click();
+    await p.getByRole('button',{name:'Add apps',exact:true}).click();
     await dialog(p).waitFor();
   };
   const layout = async p => {

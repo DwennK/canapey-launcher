@@ -6,7 +6,7 @@ The **YouTube** card appears on Home and in the library even before installation
 
 Opening the card checks existing installations. A detected installation is saved and opened fullscreen. Otherwise, the panel shows the latest stable version and download size. Install downloads the installer and opens the standard Windows wizard; when it exits, Canapey checks again and saves the card. Open becomes available only after successful detection.
 
-Existing entries keep their ID, favorites, category and custom artwork. Detecting a moved executable repairs its path. Existing web shortcuts remain separate with their Web badge. A portable installation in an arbitrary folder must be added manually or have a recognized shortcut.
+Existing entries keep their ID, category and custom artwork. Detecting a moved executable repairs its path. Existing web shortcuts remain separate with their Web badge. A portable installation in an arbitrary folder must be added manually or have a recognized shortcut.
 
 ## Implementation
 

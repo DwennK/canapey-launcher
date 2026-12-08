@@ -27,7 +27,7 @@ export const remoteButtons: RemoteButton[] = translatedButtons.value.map((button
 export const remoteActions: {id: RemoteAction; label: string; group: string; global: boolean}[] = [
   {id:'home',get label() { return t('Return to Canapey'); },group:'Canapey',global:true},
   {id:'launch',get label() { return t('Open / resume an app'); },group:'Canapey',global:true},
-  {id:'library',get label() { return t('Show library'); },group:'Canapey',global:true},
+  {id:'library',get label() { return t('All apps'); },group:'Canapey',global:true},
   {id:'menu',get label() { return t('Open settings'); },group:'Canapey',global:true},
   {id:'options',get label() { return t('Card actions'); },group:'Canapey',global:true},
   {id:'audio',get label() { return t('Quick controls'); },group:'Canapey',global:true},

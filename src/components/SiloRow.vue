@@ -2,10 +2,10 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { siloContinueWatching, type SiloCard } from '../lib/bridge';
 import { t } from '../lib/i18n';
-import { focusElement } from '../lib/navigation';
+import { closestInRow, focusElement } from '../lib/navigation';
 
 const props = defineProps<{ server: string }>();
-const emit = defineEmits<{ resume: [id: string]; apps: []; library: [] }>();
+const emit = defineEmits<{ resume: [id: string]; apps: []; allApps: [from: HTMLElement] }>();
 const row = ref<HTMLElement>();
 const cards = ref<SiloCard[]>([]);
 let generation = 0;
@@ -18,9 +18,7 @@ function buttons() {
 function enter(from?: Element | null) {
   const targets = buttons();
   if (!targets.length) return false;
-  const center = (el: Element) => { const rect = el.getBoundingClientRect(); return rect.left + rect.width / 2; };
-  const x = from ? center(from) : center(targets[0]!);
-  focusElement(targets.reduce((best, el) => Math.abs(center(el) - x) < Math.abs(center(best) - x) ? el : best));
+  focusElement(closestInRow(targets, from));
   return true;
 }
 function navigate(action: string) {
@@ -28,7 +26,7 @@ function navigate(action: string) {
   const i = targets.indexOf(document.activeElement as HTMLButtonElement);
   if (i < 0) return false;
   if (action === 'up') emit('apps');
-  else if (action === 'down') emit('library');
+  else if (action === 'down') emit('allApps', targets[i]!);
   else if (action === 'left' || action === 'right') focusElement(targets[i + (action === 'left' ? -1 : 1)]);
   else return false;
   return true;

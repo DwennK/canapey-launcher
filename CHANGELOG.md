@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Browse six apps on the first Home row and scroll down for the rest. Remove app favorites and the separate Library screen.
+
 - Open a configurable RomM server in full screen, browse and play with its gamepad controls, and return to Canapey with Home.
 
 - Show app-specific descriptions on Home before and after import. Custom apps show their name alone.

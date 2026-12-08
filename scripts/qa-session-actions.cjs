@@ -33,7 +33,6 @@ async function verify(browser, url, viewport) {
               id: name, name, source: 'Test', theme: 'home', card: null, background: null, icon: null,
               target: { kind: 'uri', value: 'https://example.test/' + name, workingDir: null, args: [] },
             }));
-            config.settings.library.favorites = ['Beta'];
             return { config, native: true, sessions: qa.initial, controller: null, version: '0.11.1' };
           }
           if (cmd === 'save_config') return args.config;
@@ -65,12 +64,7 @@ async function verify(browser, url, viewport) {
     await page.evaluate(() => qa.emit('sessions', []));
     await page.getByRole('dialog').waitFor({ state: 'hidden' });
 
-    // Keep the menu open while its card disappears from the Favorites filter.
-    await button('Library').click();
-    await button('Favorites').click();
     await card('Beta').click({ button: 'right' });
-    await button('Remove from favorites').click();
-    await page.getByRole('heading', { name: 'No apps found' }).waitFor();
     await button('Open').click();
     await page.waitForFunction(() => qa.calls.some(c => c.cmd === 'launch_app'));
     assert.deepEqual(await calls('launch_app'), [{ id: 'Beta' }]);

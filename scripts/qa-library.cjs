@@ -39,14 +39,14 @@ async function verify(browser, url, viewport, installed = false) {
     await page.addInitScript(installed => {
       const key = 'canapey-ui-preview-v1';
       if (!localStorage.getItem(key)) {
-        const apps = ['Zulu', 'Alpha', 'Netflix', 'Steam', ...(installed ? ['YouTube'] : [])]
+        const apps = ['Zulu', 'Alpha', 'Netflix', 'Steam', ...(installed ? ['YouTube'] : []), ...Array.from({length: 19}, (_, i) => 'Game ' + i)]
           .map(name => ({
             id: name.toLowerCase(), name, theme: 'home', card: null, background: null, icon: null, source: 'Test',
             target: { kind: 'executable', value: 'C:/Apps/' + (name === 'YouTube' ? 'VacuumTube' : name) + '.exe', args: [], workingDir: null },
           }));
         localStorage.setItem(key, JSON.stringify({ version: 1, apps, selectedId: 'alpha',
           settings: { scale: 1, locale: 'en', motion: false, sound: false,
-            library: { favorites: [], categories: {}, sort: 'custom' },
+            library: { favorites: ['steam'], categories: {}, sort: 'custom' },
             remoteBindings: [
               { button: 'library', action: 'library', key: { code: 'F8', ctrl: false, alt: false, shift: false }, global: false, appId: null },
               { button: 'red', action: 'launch', key: { code: 'F9', ctrl: false, alt: false, shift: false }, global: true, appId: 'removed-app' },
@@ -82,56 +82,40 @@ async function verify(browser, url, viewport, installed = false) {
     await page.locator('.ready .app-card:focus').waitFor();
     assert.equal(await selectedId(), 'app:alpha');
 
-    await card('library').click();
-    assert.equal(await page.getByRole('searchbox').count(), 0);
-    const sort = page.getByRole('combobox', { name: 'Sort' });
-    const filter = name => page.getByRole('button', { name, exact: true });
-    const youtube = installed ? 'youtube' : 'catalog-youtube';
-    const custom = ['zulu', 'alpha', 'netflix', 'steam', youtube, 'catalog-silo'];
-    assert.deepEqual(await ids(), custom);
-    assert.equal(await filter('All').getAttribute('aria-description'), '6 apps');
-    assert.equal(await filter('Video').getAttribute('aria-description'), '3 apps');
-    await card('steam').focus();
-    await sort.selectOption('name');
-    assert.deepEqual(await writes(), ['steam']);
-    await page.waitForTimeout(400);
-    assert.deepEqual(await writes(), ['steam']);
-    assert.deepEqual(await ids(), ['alpha', 'netflix', 'catalog-silo', 'steam', youtube, 'zulu']);
-    await sort.selectOption('category');
-    assert.deepEqual(await ids(), ['steam', 'alpha', 'zulu', 'netflix', 'catalog-silo', youtube]);
-    await filter('Video').click();
-    assert.deepEqual(await ids(), ['netflix', 'catalog-silo', youtube]);
-    assert.equal(await page.locator('.section-count').innerText(), '3 apps of 6');
-    await card('netflix').focus();
+    const button = name => page.getByRole('button', { name, exact: true });
+    const top = page.locator('.home-apps .cards.carousel');
+    const rest = page.getByRole('group', { name: 'All apps' });
+    assert.equal(await top.locator('.app-card').count(), 6);
+    assert.equal(await button('Library').count(), 0);
+    assert.equal(await page.getByText(/favorites?/i).count(), 0);
+    const all = await ids();
+    assert.equal(all.length, new Set(all).size);
+    assert(all.includes(installed ? 'youtube' : 'catalog-youtube'));
+    const scroll = page.locator('.home-scroll');
+    const before = await selectedId();
+    await page.keyboard.press('ArrowDown');
+    await rest.locator('.app-card:focus').waitFor();
     await page.keyboard.press('ArrowUp');
-    assert(await filter('Video').evaluate(el => el === document.activeElement));
-    await page.keyboard.press('ArrowDown');
-    assert.equal(await selectedId(), 'app:netflix');
-    await filter('Favorites').click();
-    await page.getByRole('heading', { name: 'No apps found' }).waitFor();
-    assert.equal(await page.locator('.section-count').innerText(), '0 apps of 6');
-    await filter('Clear filters').click();
-    assert(await filter('All').evaluate(el => el === document.activeElement));
-    assert.deepEqual(await ids(), ['steam', 'alpha', 'zulu', 'netflix', 'catalog-silo', youtube]);
-    await filter('Favorites').click();
-    await filter('Home').click();
-    await page.locator('.app-card:focus').waitFor();
-    await page.keyboard.press('ArrowDown');
-    assert.equal(await filter('All').getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.locator('.grid .app-card:focus').count(), 1);
-    await filter('Video').click();
-    await filter('Video').focus();
+    assert.equal(await selectedId(), before);
     await page.keyboard.press('F8');
-    assert.equal(await filter('All').getAttribute('aria-pressed'), 'true');
-    assert.equal((await ids()).length, 6);
-    assert.equal(await page.locator('.app-card:focus').count(), 1);
-    await filter('Favorites').click();
-    await filter('Home').click();
-    await card('library').click();
-    assert.equal(await filter('All').getAttribute('aria-pressed'), 'true');
-    await sort.selectOption('custom');
-    assert.deepEqual(await ids(), custom);
-    await filter('Add').click();
+    await rest.locator('.app-card:focus').waitFor();
+    for (let i = 0; i < 16; i++) await page.keyboard.press('ArrowDown');
+    assert(await scroll.evaluate(el => el.scrollTop > 0));
+    assert(await page.locator('.app-card:focus').evaluate(el => {
+      const rect = el.getBoundingClientRect(), port = el.closest('.home-scroll').getBoundingClientRect();
+      return rect.top >= port.top && rect.bottom <= port.bottom + 1;
+    }));
+    if (process.env.HOME_QA_SHOTS) await page.screenshot({path:process.env.HOME_QA_SHOTS + '/all-' + viewport.width + '.png'});
+    await page.keyboard.press('Escape');
+    assert.equal(await selectedId(), before);
+    assert.equal(await scroll.evaluate(el => el.scrollTop), 0);
+    await scroll.hover();
+    await page.mouse.wheel(0, 700);
+    await page.waitForFunction(() => document.querySelector('.home-scroll').scrollTop > 100);
+    await button('Home').click();
+    assert.equal(await scroll.evaluate(el => el.scrollTop), 0);
+    if (process.env.HOME_QA_SHOTS) await page.screenshot({path:process.env.HOME_QA_SHOTS + '/home-' + viewport.width + '.png'});
+    await button('Add apps').click();
     const picker = page.getByRole('dialog', { name: 'Add apps' });
     const search = picker.getByRole('searchbox', { name: 'Search for an app' });
     await search.fill('spo');
@@ -145,17 +129,17 @@ async function verify(browser, url, viewport, installed = false) {
     await page.setViewportSize(viewport);
     await verifyKeyboard(page);
     await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await filter('Settings').click();
-    await filter('Remote').click();
+    await button('Settings').click();
+    await button('Remote').click();
     await page.getByRole('combobox', { name: 'Button', exact: true }).selectOption('red');
     const app = page.getByRole('combobox', { name: 'App', exact: true });
     assert.equal(await app.inputValue(), 'removed-app');
     const countBefore = (await writes()).length;
-    await filter('Save').click();
+    await button('Save').click();
     await page.getByRole('alert').filter({ hasText: 'Choose an app.' }).waitFor();
     assert.equal((await writes()).length, countBefore);
     await app.selectOption('steam');
-    await filter('Save').click();
+    await button('Save').click();
     await page.getByText('Mapping saved.', { exact: true }).waitFor();
     const binding = await page.evaluate(() => window.configWrites.at(-1).settings.remoteBindings.find(item => item.button === 'red'));
     assert.equal(binding.appId, 'steam');
@@ -166,10 +150,11 @@ async function verify(browser, url, viewport, installed = false) {
       localStorage.setItem('canapey-ui-preview-v1', JSON.stringify(config));
     });
     await page.reload();
-    await filter('Library').click();
-    await page.locator('.grid .app-card:focus').waitFor();
+    await top.locator('.app-card:focus').waitFor();
+    await page.keyboard.press('ArrowDown');
+    await rest.locator('.app-card:focus').waitFor();
     await page.keyboard.press('ArrowUp');
-    await page.locator('.carousel .app-card:focus').waitFor();
+    await top.locator('.app-card:focus').waitFor();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
   } finally {
@@ -187,7 +172,7 @@ async function verify(browser, url, viewport, installed = false) {
       const url = server.resolvedUrls.local[0];
       await verify(browser, url, { width: 1440, height: 900 });
       await verify(browser, url, { width: 390, height: 844 }, true);
-      console.log('PASS: selection writes and restoration, mapped Library, category and favorite filters, sorting, Add search and resize focus, keyboard selections and remote reassignment.');
+      console.log('PASS: selection writes and restoration, mapped All apps, vertical Home scrolling, unique cards, legacy favorites, Add search and resize focus, keyboard selections and remote reassignment.');
     } finally {
       await browser.close();
     }

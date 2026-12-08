@@ -39,8 +39,7 @@ async (page) => {
   verify(await image.evaluate(img=>img.complete&&img.naturalWidth>0),'Remote photo must load');
   await page.screenshot({path:'output/playwright/language-remote-photo.png'});
   await page.getByRole('button',{name:'Close settings'}).click();
-  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Library',exact:true}).click();
-  await page.getByRole('button',{name:'Add',exact:true}).click();
+  await page.getByRole('button',{name:'Add apps',exact:true}).click();
   await page.getByRole('button',{name:'Search keyboard',exact:true}).click();
   await page.locator('.keyboard-panel').waitFor();
   verify((await page.locator('.keyboard-row').first().innerText()).replace(/\s/g,'')==='qwertyuiop','English QWERTY layout');

@@ -3,7 +3,7 @@ import { t, locale, languageOptions, setLocale, type Locale } from './lib/i18n';
 import {
   computed, defineAsyncComponent, ref, watch, onMounted, onUnmounted, nextTick,
 } from "vue";
-import { categories, categoryFor, homeApps, groupLibraryCards, type AppCategory, type LibraryFilter } from "./lib/library";
+import { categories, categoryFor, sortApps, type AppCategory } from "./lib/library";
 import { removeLibraryApp, restoreLibraryApp, type RemovedApp } from "./lib/library-editing";
 import SiloRow from './components/SiloRow.vue';
 import RemovalNotice from "./components/RemovalNotice.vue";
@@ -20,7 +20,8 @@ const serverAddress = ref('');
 const serverError = ref('');
 const serverEditing = ref(false);
 const serverOpening = ref(false);
-const siloRow = ref<InstanceType<typeof SiloRow>>();
+const siloRows = ref<InstanceType<typeof SiloRow>[]>([]);
+const siloRow = computed(() => siloRows.value[0]);
 const siloServer = ref(savedServer('silo'));
 
 async function configureServer(app: ServerApp, error = '', editAddress = !error) {
@@ -91,7 +92,7 @@ async function saveYouTube(app: AppEntry) {
 }
 async function openYouTube(app: AppEntry) {
   if (!(await saveYouTube(app))) throw new Error(t('The YouTube card was not saved. Try again.'));
-  dismissPanels(); resetLibrary(); view.value = 'grid';
+  dismissPanels();
   await nextTick();
   selected.value = reconcileSelection(tiles.value.map(tile => tile.id), config.value.selectedId);
   await focusCard();
@@ -128,7 +129,7 @@ import {
 } from "./lib/types";
 import {
   navigate,
-  reconcileSelection,
+  reconcileSelection, closestInRow,
   focusDirection,
   focusableItems,
   focusElement,
@@ -182,7 +183,7 @@ function executeRemote(binding: RemoteBinding) {
   const action = binding.action;
   if (action === 'escape') dispatch('back');
   else if (['up','down','left','right','accept','back','menu','options'].includes(action)) dispatch(action as Action);
-  else if (action === 'library') { dismissPanels(); showLibrary(); }
+  else if (action === 'library') { dismissPanels(); focusAllApps(); }
   else if (action === 'audio') void openAudio();
   else if (action === 'power') void openPanel('power');
   else if (action === 'home' && !native.value) dispatch('home');
@@ -281,7 +282,6 @@ async function openAudio() {
   if (native.value) await audio.refresh(true);
 }
 const selected = ref(0),
-  view = ref<"carousel" | "grid">("carousel"),
   panel = ref<Panel>("");
 const launcherRoot = ref<HTMLElement>();
 const cardsFocused = ref(false);
@@ -385,30 +385,11 @@ function backSettings() {
   }
 }
 const settingsSaveStatus = ref('');
-const filterBar = ref<HTMLElement>();
-const libraryFilter = ref<LibraryFilter>('all');
-const libraryFilters = computed(() => ({ all: t('All'), favorites: t('Favorites'), ...categories }));
-const libraryFiltered = computed(() => libraryFilter.value !== 'all');
 const removedApp = ref<RemovedApp | null>(null);
 const restoreBusy = ref(false), restoreError = ref('');
 const editingCategory = ref<AppCategory | 'auto'>('auto');
 const showControllerTest = ref(false);
 const controllerHelp = ref(false);
-const favorite = (id: string) => config.value.settings.library.favorites.includes(id);
-async function toggleFavorite(id: string) {
-  const list = config.value.settings.library.favorites;
-  config.value.settings.library.favorites = list.includes(id) ? list.filter(value => value !== id) : [...list, id];
-  if (await persist()) notify(favorite(id) ? t('Added to Home favorites.') : t('Removed from favorites.'));
-}
-function focusLibraryFilter() {
-  focusElement(filterBar.value?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? undefined);
-}
-function resetLibrary() {
-  const restoreFilterFocus = !!document.activeElement?.closest('.library-empty, .reset-filters');
-  libraryFilter.value = 'all';
-  if (restoreFilterFocus) void nextTick(focusLibraryFilter);
-}
-function showLibrary() { resetLibrary(); view.value = 'grid'; void focusCard(); }
 async function openAdd(search = '') {
   importQuery.value = search;
   await openPanel('add');
@@ -488,48 +469,45 @@ const examples: Tile[] = [
 function appTile(entry: AppEntry): Tile {
   return { id: entry.id, name: entry.name, theme: entry.theme, entry };
 }
-function initialTiles(): Tile[] {
-  return [{ id: 'add', name: t('Add apps'), theme: 'home', special: 'add' }, ...examples];
-}
-const homeTiles = computed(() => {
-  const { apps, settings } = config.value;
-  const visible = apps.length ? homeApps(apps, settings.library, sessions.value).map(appTile) : initialTiles();
-  const youtube = apps.find(isVacuumTube);
-  if (youtube && !visible.some(tile => tile.id === youtube.id)) visible.push(appTile(youtube));
-  if (apps.length && !youtube) visible.push(youtubeTile);
-  const position = Math.min(settings.library.siloHomePosition ?? visible.length, visible.length);
-  visible.splice(position, 0, siloTile);
-  visible.splice(Math.min(settings.library.rommHomePosition ?? visible.length, visible.length), 0, rommTile);
-  return visible;
-});
-const libraryCards = computed(() => {
-  const { apps, settings } = config.value;
-  const cards: (Tile & { category: AppCategory; favorite: boolean })[] =
-    apps.map(app => ({ ...appTile(app), category: categoryFor(app, settings.library), favorite: favorite(app.id) }));
-  if (!apps.some(isVacuumTube)) cards.push({ ...youtubeTile, category: 'video', favorite: false });
-  cards.push({ ...siloTile, category: 'video', favorite: false });
-  cards.push({ ...rommTile, category: 'games', favorite: false });
-  return cards;
-});
-const libraryGroups = computed(() =>
-  groupLibraryCards(libraryCards.value, config.value.settings.library.sort));
-const hasHomeSelection = computed(() => config.value.apps.some(app => favorite(app.id) || sessions.value.some(session => session.appId === app.id)));
+const firstRowSize = 6;
 const tiles = computed<Tile[]>(() => {
-  const { apps } = config.value;
-  if (view.value === 'carousel') {
-    if (!apps.length) return homeTiles.value;
-    return [...homeTiles.value, { id: 'library', name: t('All apps'), theme: 'home', special: 'library' }];
-  }
-  if (!apps.length) return [...initialTiles(), siloTile, rommTile];
-  return libraryGroups.value[libraryFilter.value];
+  const { apps, settings } = config.value;
+  const ordered = apps.length ? sortApps(apps, settings.library).map(appTile) : [...examples];
+  if (apps.length && !apps.some(isVacuumTube)) ordered.push(youtubeTile);
+  const defaultPosition = Math.min(ordered.length, firstRowSize - 2);
+  const servers = [
+    { tile: siloTile, position: settings.library.siloHomePosition ?? defaultPosition },
+    { tile: rommTile, position: settings.library.rommHomePosition ?? defaultPosition + 1 },
+  ];
+  for (const { tile, position } of servers.sort((a, b) => a.position - b.position))
+    ordered.splice(Math.min(position, ordered.length), 0, tile);
+  return ordered;
 });
+const appRows = computed(() => [
+  { layout: 'carousel', title: config.value.apps.length ? t('Your apps') : t('Suggested apps'), start: 0, cards: tiles.value.slice(0, firstRowSize) },
+  { layout: 'grid', title: t('All apps'), start: firstRowSize, cards: tiles.value.slice(firstRowSize) },
+].filter(row => row.cards.length));
+let lastTopId: string | undefined;
+function focusTopApps() {
+  const previous = tiles.value.slice(0, firstRowSize).findIndex(tile => tile.id === lastTopId);
+  select(previous < 0 ? 0 : previous);
+  void focusCard();
+}
+function focusAllApps(from?: Element | null) {
+  if (tiles.value.length <= firstRowSize) {
+    if (!from) focusTopApps();
+    return;
+  }
+  const cards = cardsRoot.value?.querySelectorAll<HTMLElement>('.cards.grid .app-card');
+  if (!cards?.length) return;
+  focusElement(closestInRow(Array.from(cards).slice(0, columns.value), from));
+}
 const current = computed<Tile>(() => tiles.value[Math.max(0, Math.min(selected.value, tiles.value.length - 1))]
   ?? { id: 'empty', get name() { return t('No results'); }, theme: 'home', special: 'empty' });
-const empty = computed(() => config.value.apps.length === 0);
 const columns = computed(() =>
   Math.max(
     2,
-    Math.floor((width.value - 100) / (280 * config.value.settings.scale)),
+    Math.min(6, Math.floor((width.value * 0.9 + 24) / (190 * config.value.settings.scale + 24))),
   ),
 );
 const selectedSession = computed(() =>
@@ -554,8 +532,6 @@ const date = computed(() =>
 const heroTitle = computed(() =>
   current.value.special === "add"
     ? t('Add apps')
-    : current.value.special === "library"
-      ? t('Your entire library')
     : current.value.special === "windows"
       ? t('Return to the desktop.')
       : current.value.name,
@@ -563,7 +539,6 @@ const heroTitle = computed(() =>
 const subtitle = computed(() => {
   const tile = current.value;
   if (tile.special === 'add') return t('Choose the apps you want on your TV.');
-  if (tile.special === 'library') return t('Find, filter and organize all your apps.');
   if (tile.special === 'windows') return t('Canapey stays open in the background.');
   return appDescription(tile.name, tile.entry?.target);
 });
@@ -576,10 +551,6 @@ const heroStatus = computed(() =>
 );
 const startupPainted = ref(false);
 const animateBackground = ref(false);
-const animateHero = ref(false);
-watch(view, () => {
-  animateHero.value = true;
-});
 const heroBg = ref("/art/home.webp"),
   oldBg = ref("");
 let imageTicket = 0;
@@ -623,10 +594,10 @@ const quickSession = computed(() =>
 );
 const quickIndex = computed(() =>
   quickServerTile.value
-    ? homeTiles.value.findIndex(tile => tile.id === quickId.value)
+    ? tiles.value.findIndex(tile => tile.id === quickId.value)
     : config.value.apps.findIndex(app => app.id === quickId.value),
 );
-const moveCount = computed(() => quickServerTile.value ? homeTiles.value.length : config.value.apps.length);
+const moveCount = computed(() => quickServerTile.value ? tiles.value.length : config.value.apps.length);
 const cardHold = new CardHold((holding) => (holdingCard.value = holding));
 const cancelHold = () => cardHold.cancel();
 function beginAccept(source: string) {
@@ -643,7 +614,7 @@ function beginAccept(source: string) {
     !panel.value &&
     !working.value &&
     hasCardActions(current.value) &&
-    cardsRoot.value?.contains(document.activeElement)
+    document.activeElement?.matches('.app-card[data-focus-key^="app:"]')
   ) {
     const id = current.value.id;
     cardHold.start(source, () => {
@@ -695,7 +666,7 @@ async function moveQuick(delta: number) {
   if (quickServerTile.value) {
     const position = quickIndex.value + delta;
     if (position < 0 || position >= moveCount.value) return;
-    const reordered = [...homeTiles.value];
+    const reordered = [...tiles.value];
     reordered.splice(quickIndex.value, 1);
     reordered.splice(position, 0, quickServerTile.value);
     config.value.settings.library.siloHomePosition = reordered.findIndex(tile => tile.id === siloTile.id);
@@ -842,7 +813,13 @@ async function focusCard() {
     '[aria-pressed="true"]',
   );
   card?.focus({ preventScroll: true });
-  if (card) scrollCardIntoView(card);
+  if (card) {
+    scrollCardIntoView(card);
+    if (selected.value < firstRowSize) {
+      lastTopId = current.value.id;
+      cardsRoot.value?.scrollTo({ top: 0, behavior: config.value.settings.motion && !osReducedMotion.value ? 'smooth' : 'instant' });
+    }
+  }
 }
 function scrollCardIntoView(card: Element) {
   card.scrollIntoView({
@@ -860,6 +837,7 @@ function select(index: number) {
   if (index === selected.value) return;
   cancelHold();
   selected.value = index;
+  if (index < firstRowSize) lastTopId = current.value.id;
   sound();
   selectionChanged();
 }
@@ -965,7 +943,6 @@ async function activate(tile = current.value, youtubeChecked = false) {
     void openAdd();
     return;
   }
-  if (tile.special === "library") { showLibrary(); return; }
   if (tile.special === "empty") return;
   if (tile.special === "windows") {
     await run(t('Return to Windows'), api.desktop);
@@ -1023,7 +1000,7 @@ function dispatch(action: Action) {
     return;
   }
   if (action === "options") {
-    if (cardsRoot.value?.contains(document.activeElement))
+    if (document.activeElement?.matches('.app-card[data-focus-key^="app:"]'))
       void openQuick(selected.value);
     return;
   }
@@ -1032,8 +1009,7 @@ function dispatch(action: Action) {
   if (action === "home") {
     if (youtubeBusy.value) return;
     dismissPanels();
-    view.value = "carousel";
-    void focusCard();
+    focusTopApps();
     return;
   }
   if (working.value) return;
@@ -1137,8 +1113,7 @@ function dispatch(action: Action) {
     return;
   }
   if (action === "back") {
-    view.value = "carousel";
-    void focusCard();
+    focusTopApps();
     return;
   }
   if (action === 'accept' && (isTextControl(element) || element instanceof HTMLSelectElement)) {
@@ -1155,7 +1130,7 @@ function dispatch(action: Action) {
     return;
   }
   if (siloRow.value?.navigate(action)) return;
-  if (!cardsRoot.value?.contains(element)) {
+  if (!element.matches('.app-card[data-focus-key^="app:"]')) {
     if (element.closest("footer") && action === "up") {
       void focusCard();
     } else if (launcherRoot.value) {
@@ -1171,27 +1146,23 @@ function dispatch(action: Action) {
     }
     return;
   }
-  if (view.value === "carousel" && action === "up") {
-    if (launcherRoot.value) focusDirection(launcherRoot.value, action);
+  const top = selected.value < firstRowSize;
+  if (top && action === 'up') {
+    if (launcherRoot.value) focusDirection(launcherRoot.value, action, [...launcherRoot.value.querySelectorAll<HTMLElement>('.topbar button'), element]);
     return;
   }
-  if (view.value === 'carousel' && action === 'down') {
-    if (!siloRow.value?.enter(element)) showLibrary();
+  if (top && action === 'down') {
+    if (!siloRow.value?.enter(element)) focusAllApps(element);
     return;
   }
-  if (view.value === 'grid' && action === 'up' && selected.value < columns.value && filterBar.value) {
-    focusLibraryFilter();
+  if (!top && action === 'up' && selected.value < firstRowSize + columns.value) {
+    if (!siloRow.value?.enter(element)) focusTopApps();
     return;
   }
-  const next = navigate(
-    selected.value,
-    tiles.value.length,
-    columns.value,
-    view.value,
-    action,
-  );
-  select(next.index);
-  view.value = next.view;
+  const start = top ? 0 : firstRowSize;
+  const count = top ? Math.min(firstRowSize, tiles.value.length) : tiles.value.length - start;
+  const index = navigate(selected.value - start, count, top ? count : columns.value, action);
+  select(start + index);
   void focusCard();
 }
 function keyboard(e: KeyboardEvent) {
@@ -1287,7 +1258,7 @@ function pointerInput(e: PointerEvent) {
     : null;
 }
 function focusChanged() {
-  cardsFocused.value = !!cardsRoot.value?.contains(document.activeElement);
+  cardsFocused.value = !!document.activeElement?.matches('.app-card[data-focus-key^="app:"]');
   if (!cardsFocused.value) cancelHold();
   if (editingControl.value !== document.activeElement)
     editingControl.value = null;
@@ -1321,8 +1292,6 @@ async function addEntries(entries: AppEntry[]) {
   if (fresh[0]) config.value.selectedId = fresh[0].id;
   if (!(await persist())) return false;
   if (originPanel !== panel.value || origin !== appPicker.value) return true;
-  resetLibrary();
-  view.value = "grid";
   await nextTick();
   selected.value = reconcileSelection(tiles.value.map(tile => tile.id), fresh[0]?.id ?? null);
   dismissPanels();
@@ -1462,11 +1431,10 @@ async function restoreRemovedApp() {
     config.value = restoreLibraryApp(config.value, removedApp.value);
     if (!(await persist())) throw new Error(t('Restore was not saved. Try again.'));
     removedApp.value = null;
-    if (!panel.value) { resetLibrary(); view.value = 'grid'; }
     await nextTick();
     selected.value = reconcileSelection(tiles.value.map(tile => tile.id), id);
     await focusAfterRemovalNotice();
-    notify(t('Card restored with its favorites and category.'));
+    notify(t('Card restored.'));
   } catch (error) {
     restoreError.value = error instanceof Error ? error.message : String(error);
   } finally { restoreBusy.value = false; }
@@ -1583,7 +1551,7 @@ watch(audioState, async () => {
 });
 watch([width, height, () => config.value.settings.scale], () => {
   const focused = document.activeElement;
-  if (focused && cardsRoot.value?.contains(focused)) scrollCardIntoView(focused);
+  if (focused && focused.matches('.app-card[data-focus-key^="app:"]')) scrollCardIntoView(focused);
 }, { flush: 'post' });
 watch(lastSettingsPage, () => {
   if (!loaded.value) return;
@@ -1739,7 +1707,6 @@ onUnmounted(() => {
     class="launcher"
     :class="{
       'reduce-motion': !config.settings.motion || osReducedMotion,
-      'grid-mode': view === 'grid',
       ready: loaded,
     }"
     :style="{
@@ -1767,19 +1734,8 @@ onUnmounted(() => {
         >
       </div>
       <nav :aria-label="t('Main navigation')">
-        <button
-          :class="{ active: view === 'carousel' }"
-          @click="
-            view = 'carousel';
-            focusCard();
-          "
-        > {{ t('Home') }}</button
-        ><button
-          :class="{ active: view === 'grid' }"
-          @click="
-            showLibrary();
-          "
-        > {{ t('Library') }} </button>
+        <button class="active" @click="focusTopApps">{{ t('Home') }}</button>
+        <button @click="openAdd()">{{ t('Add apps') }}</button>
       </nav>
       <div class="top-right">
         <button
@@ -1819,83 +1775,54 @@ onUnmounted(() => {
         </button>
       </div>
     </header>
-    <section
-      v-if="view === 'carousel'"
-      :inert="!!panel || !!keyboardTarget || !!choiceTarget"
-      class="hero"
-      :class="{ 'hero-initial': !animateHero }"
-      aria-live="polite"
-    >
-      <div v-if="heroStatus" class="eyebrow">
-        <span class="tiny-line" />{{ heroStatus }}
-      </div>
-      <h1 :key="heroTitle">{{ heroTitle }}</h1>
-      <p v-if="subtitle">{{ subtitle }}</p>
-    </section>
-    <section
-      class="library"
-      :inert="!!panel || !!keyboardTarget || !!choiceTarget"
-      :class="view"
-      :aria-label="t('Apps')"
-    >
-      <RemovalNotice v-if="removedApp" class="library-removal" :name="removedApp.app.name" :busy="restoreBusy" :error="restoreError" @restore="restoreRemovedApp" @dismiss="dismissRemoval" />
-      <div class="library-heading">
-        <div>
-          <span class="section-label">{{
-            empty
-              ? t('Suggested apps')
-              : view === "grid"
-                ? t('Your library')
-                : hasHomeSelection ? t('Running and favorites') : t('Get started')
-          }}</span>
-          <span v-if="!empty" class="section-count" role="status">{{
-            t('{0} app{1}{2}', [tiles.filter(tile => !tile.special).length, tiles.filter(tile => !tile.special).length !== 1 ? "s" : "", view === 'grid' && libraryFiltered ? t(' of {0}', [libraryCards.length]) : ''])
-          }}</span>
-        </div>
-        <button v-if="view === 'grid'" class="small-button" @click="openAdd()"><Icon name="plus" :size="20" />{{ t('Add') }}</button>
-      </div>
-      <div v-if="view === 'grid' && !empty" class="library-tools">
-        <label class="library-sort">{{ t('Sort') }}<select v-model="config.settings.library.sort" @change="persist"><option value="custom">{{ t('My order') }}</option><option value="name">{{ t('Name A–Z') }}</option><option value="category">{{ t('Category') }}</option></select></label>
-        <div ref="filterBar" class="library-filters" role="group" :aria-label="t('Filter the library')"><button v-for="(label, key) in libraryFilters" :key="key" :aria-label="label" :aria-description="t('{0} app{1}', [libraryGroups[key].length, libraryGroups[key].length === 1 ? '' : 's'])" :aria-pressed="libraryFilter === key" @click="libraryFilter = key">{{ label }} <span aria-hidden="true">{{ libraryGroups[key].length }}</span></button><button v-if="libraryFiltered && tiles.length" class="reset-filters" @click="resetLibrary">{{ t('Clear filters') }}</button></div>
-      </div>
-      <div v-if="view === 'grid' && !empty && !tiles.length" class="library-empty"><h2>{{ t('No apps found') }}</h2><p>{{ libraryFilter === 'favorites' && !config.settings.library.favorites.length ? t('Add favorites from a card’s Actions menu.') : t('No apps in {0}. Change a card’s category from its actions.', [libraryFilters[libraryFilter]]) }}</p><button class="small-button" @click="resetLibrary">{{ t('Clear filters') }}</button></div>
-      <div
-        ref="cardsRoot"
-        class="cards"
-        :class="view"
-        role="group"
-        :aria-label="t('Choose an app')"
+    <div ref="cardsRoot" class="home-scroll" :inert="!!panel || !!keyboardTarget || !!choiceTarget">
+      <section
+        class="hero"
+        :class="{ 'hero-initial': !startupPainted }"
+        aria-live="polite"
       >
-        <AppCard
-          v-for="(tile, i) in tiles"
-          :key="tile.id"
-          :data-focus-key="`app:${tile.id}`"
-          :name="tile.name"
-          :theme="tile.theme"
-          :special="tile.special"
-          :web="tile.entry?.target.kind === 'uri'"
-          :suggestion="tile.suggestion"
-          :suggestion-label="tile.catalog ? (youtubeDetected ? t('Available') : t('Install')) : undefined"
-          :image="tileImage(tile)"
-          :eager="i < (view === 'grid' ? columns * 3 : 6)"
-          :icon="api.imageUrl(tile.entry?.icon)"
-          :target="tile.entry?.target"
-          :selected="selected === i"
-          :holding="selected === i && holdingCard"
-          :has-options="hasCardActions(tile)"
-          @options="openQuick(i)"
-          :favorite="favorite(tile.id)"
-          :running="sessions.some((s) => s.appId === tile.id)"
-          @select="select(i)"
-          @activate="
-            select(i);
-            activate(tile);
-          "
-        />
-      </div>
-      <SiloRow v-if="view === 'carousel' && native && siloServer" ref="siloRow" :server="siloServer"
-        @resume="resumeSilo" @apps="focusCard" @library="showLibrary" />
-    </section>
+        <div v-if="heroStatus" class="eyebrow">
+          <span class="tiny-line" />{{ heroStatus }}
+        </div>
+        <h1 :key="heroTitle">{{ heroTitle }}</h1>
+        <p v-if="subtitle">{{ subtitle }}</p>
+      </section>
+      <RemovalNotice v-if="removedApp" class="library-removal" :name="removedApp.app.name" :busy="restoreBusy" :error="restoreError" @restore="restoreRemovedApp" @dismiss="dismissRemoval" />
+      <template v-for="row in appRows" :key="row.layout">
+        <section class="home-apps" :aria-label="row.title">
+          <h2 class="library-heading section-label">{{ row.title }}</h2>
+          <div class="cards" :class="row.layout" role="group" :aria-label="row.title">
+            <AppCard
+              v-for="(tile, i) in row.cards"
+              :key="tile.id"
+              :data-focus-key="`app:${tile.id}`"
+              :name="tile.name"
+              :theme="tile.theme"
+              :special="tile.special"
+              :web="tile.entry?.target.kind === 'uri'"
+              :suggestion="tile.suggestion"
+              :suggestion-label="tile.catalog ? (youtubeDetected ? t('Available') : t('Install')) : undefined"
+              :image="tileImage(tile)"
+              :eager="row.start === 0 || i < columns * 2"
+              :icon="api.imageUrl(tile.entry?.icon)"
+              :target="tile.entry?.target"
+              :selected="selected === row.start + i"
+              :holding="selected === row.start + i && holdingCard"
+              :has-options="hasCardActions(tile)"
+              @options="openQuick(row.start + i)"
+              :running="sessions.some((s) => s.appId === tile.id)"
+              @select="select(row.start + i)"
+              @activate="
+                select(row.start + i);
+                activate(tile);
+              "
+            />
+          </div>
+        </section>
+        <SiloRow v-if="row.start === 0 && native && siloServer" ref="siloRows" :server="siloServer"
+          @resume="resumeSilo" @apps="focusTopApps" @all-apps="focusAllApps" />
+      </template>
+    </div>
     <footer class="bottom-bar" :inert="!!panel || !!keyboardTarget || !!choiceTarget">
       <div class="hints" :data-controller-family="inputLabels.family">
         <span class="controller-status" role="img" :aria-label="inputLabels.device" :title="controller ?? t('Keyboard navigation')">
@@ -2084,7 +2011,6 @@ onUnmounted(() => {
                 </button>
               </template>
               <p v-if="quickSession?.status === 'untracked'" class="note"> {{ t('Shared or unidentified window: switch to it with Alt + Tab.') }} </p>
-              <button v-if="quickApp" :aria-pressed="favorite(quickApp.id)" @click="toggleFavorite(quickApp.id)"><Icon name="home" /><span>{{ favorite(quickApp.id) ? t('Remove from favorites') : t('Add to favorites') }}</span></button>
               <button v-if="quickApp" class="action-group-start" @click="edit(quickApp)">
                 <Icon name="edit" /><span>{{ t('Edit') }}</span>
               </button>
@@ -2199,7 +2125,7 @@ onUnmounted(() => {
                       <Icon name="plus" :size="18" />{{ t('Add') }} </button>
                   </div>
                   <RemovalNotice v-if="removedApp" :name="removedApp.app.name" :busy="restoreBusy" :error="restoreError" @restore="restoreRemovedApp" @dismiss="dismissRemoval" />
-                  <p class="note">{{ t('Favorites appear on Home. The arrows switch library sorting to “My order”.') }}</p>
+                  <label class="library-sort">{{ t('Sort') }}<select v-model="config.settings.library.sort" @change="persist"><option value="custom">{{ t('My order') }}</option><option value="name">{{ t('Name A–Z') }}</option><option value="category">{{ t('Category') }}</option></select></label>
                   <p v-if="!config.apps.length" class="muted"> {{ t('No apps added yet.') }} </p>
                   <div
                     v-for="(a, i) in config.apps"
@@ -2222,7 +2148,7 @@ onUnmounted(() => {
                             : a.source
                         }}</small></span
                       ></button
-                    ><button class="icon-button" :aria-label="t('{0} favorites: {1}', [favorite(a.id) ? t('Remove from') : t('Add to'), a.name])" :aria-pressed="favorite(a.id)" @click="toggleFavorite(a.id)"><Icon name="home" :size="20" /></button><button
+                    ><button
                       class="icon-button"
                       :disabled="i === 0"
                       :aria-label="t('Move {0} earlier', [a.name])"

@@ -16,7 +16,7 @@ async (page) => {
           target:{ kind:'executable', value:'C:/Old/Player.exe', args:['--tv'], workingDir:'C:/Old' } };
         const moved = { ...card, id:'detected', name:'Player', target:{kind:'executable',value:'D:/Media/Player.exe',args:[],workingDir:'D:/Media'} };
         config.apps = [{ ...card, id:'other', name:'Other', target:{...card.target,value:'C:/Other.exe'} }, card];
-        config.settings.library.favorites=['player']; config.settings.library.categories.player='video';
+        config.settings.library.categories.player='video';
         config.settings.motion=false; config.settings.sound=false; config.selectedId='player';
         window.isTauri=true; let id=0;
         window.__repairQA={ saved:config, launches:0, failSave:false };

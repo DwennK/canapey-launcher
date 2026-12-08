@@ -1,28 +1,13 @@
 import type { Action } from "./types";
-export function navigate(
-  index: number,
-  count: number,
-  columns: number,
-  view: "carousel" | "grid",
-  action: Action,
-): { index: number; view: "carousel" | "grid" } {
+export function navigate(index: number, count: number, columns: number, action: Action): number {
   const last = Math.max(0, count - 1);
   index = Math.min(last, Math.max(0, index));
   columns = Math.max(1, columns);
-  if (action === "back") return { index, view: "carousel" };
-  if (view === "carousel") {
-    if (action === "down") return { index, view: "grid" };
-    if (action === "left") index = Math.max(0, index - 1);
-    if (action === "right") index = Math.min(last, index + 1);
-  } else {
-    if (action === "up" && index < columns) return { index, view: "carousel" };
-    if (action === "up") index = Math.max(0, index - columns);
-    if (action === "down") index = Math.min(last, index + columns);
-    if (action === "left" && index % columns > 0) index--;
-    if (action === "right" && index % columns < columns - 1)
-      index = Math.min(last, index + 1);
-  }
-  return { index, view };
+  if (action === 'left' && index % columns > 0) return index - 1;
+  if (action === 'right' && index % columns < columns - 1) return Math.min(last, index + 1);
+  if (action === 'up' && index >= columns) return index - columns;
+  if (action === 'down' && Math.floor(index / columns) < Math.floor(last / columns)) return Math.min(last, index + columns);
+  return index;
 }
 export function reconcileSelection(
   ids: string[],
@@ -41,6 +26,15 @@ export function focusableItems(root: HTMLElement) {
       !e.closest("[inert], [hidden]") &&
       !e.matches(":disabled"),
   );
+}
+export function closestInRow<T extends HTMLElement>(cards: T[], from?: Element | null): T | undefined {
+  if (!from || !cards.length) return cards[0];
+  const center = (el: Element) => {
+    const rect = el.getBoundingClientRect();
+    return rect.left + rect.width / 2;
+  };
+  const x = center(from);
+  return cards.reduce((best, el) => Math.abs(center(el) - x) < Math.abs(center(best) - x) ? el : best);
 }
 export function focusElement(element: HTMLElement | undefined) {
   element?.focus({ preventScroll: true });

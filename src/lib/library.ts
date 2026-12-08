@@ -1,23 +1,20 @@
 import { t, locale } from './i18n';
-import type { AppEntry, Session } from './types';
+import type { AppEntry } from './types';
 
 export const categories = { get games() { return t('Games'); }, get video() { return t('Video'); }, get music() { return t('Music'); }, get other() { return t('Other'); } } as const;
 export type AppCategory = keyof typeof categories;
-export type LibraryFilter = 'all' | 'favorites' | AppCategory;
 export type LibrarySort = 'custom' | 'name' | 'category';
 export interface LibraryPreferences {
-  favorites: string[];
   categories: Record<string, AppCategory>;
   sort: LibrarySort;
   siloHomePosition?: number;
   rommHomePosition?: number;
 }
-export const defaultLibrary = (): LibraryPreferences => ({ favorites: [], categories: {}, sort: 'custom' });
+export const defaultLibrary = (): LibraryPreferences => ({ categories: {}, sort: 'custom' });
 export function normalizeLibrary(value: unknown): LibraryPreferences {
   const result = defaultLibrary();
   if (!value || typeof value !== 'object') return result;
   const input = value as Partial<LibraryPreferences>;
-  if (Array.isArray(input.favorites)) result.favorites = [...new Set(input.favorites.filter(id => typeof id === 'string' && id.length > 0 && id.length <= 100))].slice(0, 250);
   if (input.categories && typeof input.categories === 'object' && !Array.isArray(input.categories)) {
     result.categories = Object.fromEntries(Object.entries(input.categories).filter(([id, category]) => id.length > 0 && id.length <= 100 && Object.hasOwn(categories, category)).slice(0, 250));
   }
@@ -37,29 +34,10 @@ export function categoryFor(app: AppEntry, preferences: LibraryPreferences): App
   return 'other';
 }
 
-interface LibraryCard {
-  name: string;
-  category: AppCategory;
-  favorite: boolean;
-}
-
-export function groupLibraryCards<T extends LibraryCard>(cards: readonly T[], sort: LibrarySort) {
-  const all = [...cards];
-  const byName = (a: T, b: T) => a.name.localeCompare(b.name, locale.value, { numeric: true, sensitivity: 'base' });
-  if (sort === 'name') all.sort(byName);
-  if (sort === 'category') all.sort((a, b) =>
-    categories[a.category].localeCompare(categories[b.category], locale.value) || byName(a, b));
-  const groups: Record<LibraryFilter, T[]> = { all, favorites: [], games: [], video: [], music: [], other: [] };
-  for (const card of all) {
-    groups[card.category].push(card);
-    if (card.favorite) groups.favorites.push(card);
-  }
-  return groups;
-}
-
-export function homeApps(apps: AppEntry[], preferences: LibraryPreferences, sessions: Session[]) {
-  const active = new Set(sessions.map(session => session.appId));
-  const running = apps.filter(app => active.has(app.id));
-  const favorites = apps.filter(app => preferences.favorites.includes(app.id) && !active.has(app.id));
-  return running.length || favorites.length ? [...running, ...favorites] : apps.slice(0, 6);
+export function sortApps(apps: AppEntry[], preferences: LibraryPreferences) {
+  const byName = (a: AppEntry, b: AppEntry) => a.name.localeCompare(b.name, locale.value, { numeric: true, sensitivity: 'base' });
+  if (preferences.sort === 'name') return [...apps].sort(byName);
+  if (preferences.sort === 'category') return [...apps].sort((a, b) =>
+    categories[categoryFor(a, preferences)].localeCompare(categories[categoryFor(b, preferences)], locale.value) || byName(a, b));
+  return apps;
 }

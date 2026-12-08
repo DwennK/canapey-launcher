@@ -41,7 +41,6 @@ async (page) => {
   };
   await verifyLogo(card('netflix'), '/brands/netflix.svg');
   await page.screenshot({ path: 'output/playwright/app-logos-home.png' });
-  await page.getByRole('button', { name: 'Library', exact: true }).click();
   for (const id of ['netflix', 'youtube', 'spotify', 'steam', 'plezy', 'silo']) {
     await verifyLogo(card(id), `/brands/${id}.${id === 'spotify' ? 'png' : 'svg'}`);
   }

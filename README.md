@@ -29,8 +29,8 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/home.png" alt="Canapey development home screen with Netflix selected, favorite cards and the YouTube installation card" width="100%">
-  <br><sub><strong>Make yourself at home.</strong> Your favourites and cinematic backdrops. Press Enter to open or resume; hold for card actions.</sub>
+  <img src="docs/images/home.png" alt="Canapey development home screen with Netflix selected, app cards and the YouTube installation card" width="100%">
+  <br><sub><strong>Make yourself at home.</strong> Scroll through your apps on Home. Press Enter to open or resume; hold for card actions.</sub>
 </p>
 
 <p align="center">
@@ -48,8 +48,8 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/library.png" alt="Canapey library with category counts, sorting, favorite web shortcuts and the YouTube installation card" width="100%">
-      <p><strong>Your space, at a glance.</strong><br><sub>Browse your apps by favourite, category or sort order.</sub></p>
+      <img src="docs/images/library.png" alt="The All apps section on Canapey Home" width="100%">
+      <p><strong>Your space, at a glance.</strong><br><sub>Scroll down to browse the rest of your apps.</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/ambience.png" alt="A Spotify web shortcut selected in Canapey, with a green-lit turntable backdrop" width="100%">
@@ -68,7 +68,7 @@
   </tr>
 </table>
 
-<sub>Current development browser UI captures at 1440 × 1000, taken on 2 November 2026. The English interface uses a sample library of web shortcuts; these are not detected Windows installations. The YouTube card marked “Install” opens the installation flow. Native Windows actions are unavailable in browser preview. The redesigned Settings interface ships in v0.8.0. Captures can be reproduced with <code>scripts/capture-readme.js</code>.</sub>
+<sub>Development browser UI captures at 1440 × 1000. The English interface uses a sample library of web shortcuts; these are not detected Windows installations. The YouTube card marked “Install” opens the installation flow. Native Windows actions are unavailable in browser preview. The redesigned Settings interface ships in v0.8.0. Captures can be reproduced with <code>scripts/capture-readme.js</code>.</sub>
 
 ## Why Canapey
 
@@ -86,7 +86,7 @@ The current source uses English throughout. First-launch system-language detecti
 
 | Area | Available in the current implementation |
 | --- | --- |
-| **Home & library** | Full-screen carousel, library grid, contextual backdrops and remembered selection |
+| **Home** | Six primary app cards, a scrolling All apps section, contextual backdrops and remembered selection |
 | **Silo** | Open the Silo card, enter your HTTP or HTTPS server address, and sign in on Silo. Arrows move between controls, OK selects, and Back closes menus or returns to the previous poster. Home pauses playback and recalls Canapey. Below the apps, up to five in-progress movies and episodes from the active Silo profile show artwork and progress. Select one and press OK to resume. |
 | **App discovery** | On-demand import from Start menus, desktops, App Paths and Windows packaged-app identities; no whole-drive scan |
 | **Shortcuts** | Executables, Windows shortcuts and supported URIs; add websites with a URL, name and optional image, opening in the default browser |
@@ -124,8 +124,8 @@ In **Add apps**, Windows finds installed apps automatically. Select one or more,
 | Move between cards, buttons and fields | Arrow keys | D-pad / left stick |
 | Choose, open, toggle, or start/finish editing a field | <kbd>Enter</kbd> | A / Cross |
 | Go back or leave field editing | <kbd>Backspace</kbd> / <kbd>Esc</kbd> | B / Circle |
-| Open the library from the carousel | <kbd>↓</kbd> | Down |
-| Return to the carousel from the first grid row | <kbd>↑</kbd> | Up |
+| Scroll to the next row on Home | <kbd>↓</kbd> | Down |
+| Return to the preceding row | <kbd>↑</kbd> | Up |
 | Open card actions | Hold <kbd>Enter</kbd> for 600 ms | Hold A / Cross for 600 ms, or X / Square |
 | Open settings | <kbd>F1</kbd> | Start / Options, on release |
 | Return globally without closing the running app | Configurable in **Settings → Remote** | Xbox button; hold Start + Back for 1.2 seconds as fallback |
@@ -156,9 +156,9 @@ Swipe to navigate, tap to select and use TV to return to Canapey. Playback and v
 
 This feature remains experimental: real Windows/iPhone compatibility and wake-from-sleep recovery have not yet been validated. Mouse mode, Siri, AirPlay, playback information and waking the PC are outside this version. See [implementation, upstream tracking and hardware checks](docs/APPLE_REMOTE.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-### Home, library and settings
+### Home and settings
 
-Home shows running apps first, followed by favorites without duplicates. Before favorites are selected, it offers up to six apps. Use **Actions → Add to favorites**, or the favorite control in **Settings → Apps**. **Library** contains all apps, with favorite/category filters and custom, alphabetical or category ordering. Set a category in the app editor; changing artwork does not change categorization. **Return to the Windows desktop** is in the power menu and **Startup and system**.
+Home shows six cards in the first row. Scroll down for the remaining cards under **All apps**. **Continue watching on Silo** appears between them when episodes are available. Add apps from the header and change their order in **Settings → Apps**. **Return to the Windows desktop** is in the power menu and **Startup and system**.
 
 **Locate application** repairs a missing executable or Windows shortcut. Choose a matching installed app or browse for its file, then confirm **Use this location**. **Find a setting** filters the sidebar by page or task, including HDMI, volume and pairing. Press Ctrl+F to search.
 
@@ -187,7 +187,7 @@ In **Settings → Controllers → Xbox / Steam Input troubleshooting**, test Xbo
 
 - Arrow keys move focus between controls. A / Cross on a text field opens the on-screen QWERTY keyboard, with uppercase, numbers, symbols and caret controls. Choose **Done** to apply the draft or B / Circle to cancel; focus returns to the field. Search and name fields also have a **Keyboard** button. Physical typing remains available. Enter starts or ends physical text editing; Enter / A / Cross starts or ends selector and slider editing.
 - While editing text, arrows move the caret and **Backspace deletes text**. Esc / B / Circle ends editing without closing the menu. Shift + Enter adds a line in the arguments field. Outside editing, Backspace returns to the previous menu.
-- From the carousel, Up reaches the main action and then the header. From the first library row, Up focuses the selected filter. The power menu remains available in the header. Tab stays inside an open dialog. Confirmations focus **Cancel**, and going back restores the original control.
+- From the carousel, Up reaches the header. Up from the first All apps row returns to the previous section. The power menu remains available in the header. Tab stays inside an open dialog. Confirmations focus **Cancel**, and going back restores the original control.
 - Settings, multi-app import, ordering, themes, confirmations and power controls support controller navigation. Paths and arguments can also use the on-screen keyboard; choosing files still uses a Windows dialog.
 - **Steam Input** can intercept Start/Back or map a controller to keyboard/mouse input through its Desktop Layout. Disable that mapping for Canapey or choose the alternative shortcut. Canapey does not automatically disable duplicate Steam Input and native input.
 - Controllers must be exposed to Windows in a format supported by gilrs / Windows Gaming Input. Canapey does not install PlayStation drivers.

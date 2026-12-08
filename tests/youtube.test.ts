@@ -18,10 +18,9 @@ describe('YouTube catalog and installation registration',()=>{
   expect(registerYouTube(first.config,detected).config.apps).toHaveLength(2);
   expect(initial.apps).toHaveLength(1);
  });
- it('repairs a moved installation without losing artwork, favorites or its ID',()=>{
+ it('repairs a moved installation without losing artwork, category or its ID',()=>{
   const initial=defaults();
   initial.apps=[{...detected,id:'existing',name:'VacuumTube',theme:'home',card:'/custom.webp',target:{...detected.target,value:'C:/old/VacuumTube.exe',args:['--width=1280']}}];
-  initial.settings.library.favorites=['existing'];
   initial.settings.library.categories.existing='video';
   const result=registerYouTube(initial,detected);
   expect(result.app.id).toBe('existing');expect(result.app.name).toBe('YouTube');expect(result.app.card).toBe('/custom.webp');

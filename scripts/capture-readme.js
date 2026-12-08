@@ -12,9 +12,12 @@ async (page) => {
       ['Spotify','spotify','https://open.spotify.com/'],
       ['Steam','steam','https://store.steampowered.com/'],
       ['Internet','internet','https://www.wikipedia.org/'],
-    ].map(([name,theme,value]) => ({id:`readme-${theme}`,name,theme,target:{kind:'uri',value,args:[],workingDir:null},card:null,background:null,icon:null,source:'README sample web shortcut'}));
+      ['LaunchBox','launchbox','https://www.launchbox-app.com/'],
+      ['Plezy','plezy','https://github.com/edde746/plezy'],
+      ['GOG','home','https://www.gog.com/'],
+      ['VLC','home','https://www.videolan.org/'],
+    ].map(([name,theme,value]) => ({id:`readme-${name.toLowerCase()}`,name,theme,target:{kind:'uri',value,args:[],workingDir:null},card:null,background:null,icon:null,source:'README sample web shortcut'}));
     config.selectedId = 'readme-netflix';
-    config.settings.library.favorites = ['readme-netflix','readme-spotify','readme-steam','readme-internet'];
     config.settings.motion = false;
     config.settings.sound = false;
     localStorage.setItem('canapey-ui-preview-v1', JSON.stringify(config));
@@ -30,8 +33,9 @@ async (page) => {
     await page.screenshot({path,animations:'disabled'});
   };
   await capture('docs/images/home.png');
-  await page.getByRole('navigation',{name:"Main navigation"}).getByRole('button',{name:"Library",exact:true}).click();
-  await page.getByRole('group',{name:"Filter the library"}).waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.locator('.cards.grid .app-card:focus').waitFor();
+  await page.getByRole('heading',{name:'All apps'}).evaluate(el => el.scrollIntoView({block:'start'}));
   await capture('docs/images/library.png');
   await page.getByRole('navigation',{name:"Main navigation"}).getByRole('button',{name:"Home",exact:true}).click();
   await page.locator('.app-card').filter({hasText:'Spotify'}).focus();

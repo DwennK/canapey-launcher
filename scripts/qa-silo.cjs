@@ -228,14 +228,13 @@ async function checkSiloOrder(page) {
   await cards.first().waitFor();
   assert.equal(await cards.first().getAttribute('aria-label'), 'Silo');
 
-  // A first-run position also applies after adding apps and choosing favorites.
+  // A first-run position also applies after adding apps and choosing a sort order.
   await page.evaluate(() => {
     const config = JSON.parse(sessionStorage.getItem('saved-config'));
     config.apps = ['Video', 'Music', 'Games'].map(name => ({
       id: name, name, theme: 'home', source: 'test', card: null, background: null, icon: null,
       target: { kind: 'uri', value: 'https://example.com/' + name, args: [], workingDir: null },
     }));
-    config.settings.library.favorites = ['Music', 'Games'];
     config.settings.library.sort = 'name';
     sessionStorage.setItem('saved-config', JSON.stringify(config));
   });
@@ -247,8 +246,8 @@ async function checkSiloOrder(page) {
   await page.waitForFunction(() => document.querySelectorAll('.app-card')[1]?.getAttribute('aria-label') === 'Silo');
   await page.reload();
   await cards.nth(1).and(silo).waitFor();
-  assert.equal(await cards.first().getAttribute('aria-label'), 'Music');
-  assert.equal(await cards.last().getAttribute('aria-label'), 'All apps');
+  assert.equal(await cards.first().getAttribute('aria-label'), 'Games');
+  assert.equal(await page.getByRole('button', {name:'Library', exact:true}).count(), 0);
   assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('saved-config')).settings.library.sort), 'name');
 }
 
@@ -423,6 +422,10 @@ async function launcher(browser, url, width, height) {
     assert.equal(await episodes.count(), 5);
     await page.keyboard.press('ArrowDown');
     await page.waitForFunction(() => document.activeElement.matches('.silo-episode'));
+    await page.keyboard.press('ArrowDown');
+    await page.locator('.cards.grid .app-card:focus').waitFor();
+    await page.keyboard.press('ArrowUp');
+    await page.locator('.silo-episode:focus').waitFor();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowRight');
     const picked = page.locator('.silo-episode:focus');
@@ -437,7 +440,7 @@ async function launcher(browser, url, width, height) {
     await page.evaluate(() => { qa.cards = []; qa.emit('home', false); });
     await episodes.first().waitFor({ state: 'detached' });
     await checkSiloOrder(page);
-    // Change a working server directly from Home, cancel a draft, then apply from Library.
+    // Change a working server directly from Home, cancel a draft, then apply from its card.
     const editAddress = page.getByRole('button', { name: 'Change server address' });
     await silo.focus();
     await page.keyboard.down('Enter');
@@ -451,7 +454,6 @@ async function launcher(browser, url, width, height) {
     assert.equal(await input.inputValue(), 'http://silo.test:8090/');
     await input.fill('http://discarded.test');
     await page.getByRole('button', { name: 'Return to Canapey' }).click();
-    await page.getByRole('button', { name: 'Library', exact: true }).click();
     await silo.click({ button: 'right' });
     await editAddress.click();
     assert.equal(await input.inputValue(), 'http://silo.test:8090/');

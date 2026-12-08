@@ -39,8 +39,7 @@ async (page) => {
     }, initial);
     await p.reload();
     const open = async () => {
-      await p.getByRole('button',{name:'Library',exact:true}).click();
-      await p.getByRole('button',{name:'Add',exact:true}).click();
+      await p.getByRole('button',{name:'Add apps',exact:true}).click();
       await p.getByRole('button',{name:'Add website',exact:true}).click();
       await p.getByRole('heading',{name:'Add website',exact:true}).waitFor();
     };
@@ -97,7 +96,6 @@ async (page) => {
     assert(await p.evaluate(()=>window.websiteQA.imageKinds.every(kind=>kind==='card')),'Wrong image import type');
     await p.reload();
     assert(await p.evaluate(()=>window.websiteQA.config.apps[0].card)==='C:\\Canapey\\art\\website.webp','Artwork not persisted');
-    await p.getByRole('button',{name:'Library',exact:true}).click();
     await p.getByRole('button',{name:'My cinema',exact:true}).click();
     await p.waitForFunction(()=>window.websiteQA.launches.length===1);
     assert(await p.evaluate(()=>window.websiteQA.launches[0]===window.websiteQA.config.apps[0].id),'Launch dispatched the wrong card');
