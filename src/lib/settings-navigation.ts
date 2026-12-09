@@ -3,6 +3,7 @@ export const settingsPages = {
   ambience: { title: 'Ambience', description: 'Backgrounds, brightness and motion.', icon: 'ambiance' },
   sound: { title: 'Sound', description: 'Navigation sounds and volume.', icon: 'volume' },
   apps: { title: 'Apps', description: 'Add, arrange and customize your library.', icon: 'grid' },
+  services: { title: 'Services', description: 'Manage media players and server connections.', icon: 'monitor' },
   controls: { title: 'Controllers', description: 'Home shortcut, sticks and controller test.', icon: 'controller' },
   remote: { title: 'Remote', description: 'Set up buttons on your Skip 1s or Flirc remote.', icon: 'remote' },
   iphone: { title: 'iPhone', description: 'Connect Apple TV Remote from Control Center.', icon: 'phone' },
@@ -13,7 +14,7 @@ export const settingsPages = {
 } as const;
 export type SettingsPage = keyof typeof settingsPages;
 export const settingsSections = [
-  { title: 'Preferences', pages: ['display', 'ambience', 'sound', 'apps'] },
+  { title: 'Preferences', pages: ['display', 'ambience', 'sound', 'apps', 'services'] },
   { title: 'Devices', pages: ['controls', 'remote', 'iphone', 'tv'] },
   { title: 'System', pages: ['system', 'updates', 'diagnostic'] },
 ] as const satisfies readonly { title: string; pages: readonly SettingsPage[] }[];
@@ -25,6 +26,7 @@ export function isSettingsPage(route: string): route is SettingsPage {
 const searchTerms: Record<SettingsPage, string> = {
   display: 'monitor screen zoom scaling language', ambience: 'wallpaper artwork brightness blur motion selector color colour accent highlight focus',
   sound: 'volume audio navigation mute', apps: 'library cards shortcuts import remove',
+  services: 'YouTube VacuumTube Silo RomM server address streaming',
   controls: 'gamepad controller Xbox PlayStation deadzone', remote: 'Flirc Skip buttons bindings',
   iphone: 'Apple iOS keyboard pairing', tv: 'HDMI input wake standby pairing television',
   system: 'sleep shutdown login autostart desktop', updates: 'download release version install',

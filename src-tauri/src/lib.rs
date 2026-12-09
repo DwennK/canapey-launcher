@@ -31,3 +31,4 @@ pub mod vacuumtube;
 mod xbox_home;
 #[cfg(feature = "desktop")]
 pub use runtime::run;
+pub mod youtube_history;

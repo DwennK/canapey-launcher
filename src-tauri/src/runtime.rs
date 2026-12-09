@@ -353,6 +353,37 @@ fn vacuumtube_paths(app: &tauri::AppHandle) -> Vec<String> {
         .map(|entry| entry.target.value.clone())
         .collect()
 }
+fn youtube_profile(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_local_data_dir()
+        .map(|dir| dir.join("youtube-browser"))
+        .map_err(|_| "Could not locate the YouTube browser profile.".into())
+}
+
+#[tauri::command]
+async fn connect_youtube(app: tauri::AppHandle) -> Result<(), String> {
+    let profile = youtube_profile(&app)?;
+    tauri::async_runtime::spawn_blocking(move || crate::youtube_history::connect(&profile))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn disconnect_youtube(app: tauri::AppHandle) -> Result<(), String> {
+    let profile = youtube_profile(&app)?;
+    tauri::async_runtime::spawn_blocking(move || crate::youtube_history::disconnect(&profile))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn youtube_history(app: tauri::AppHandle) -> Result<crate::youtube_history::History, String> {
+    let profile = youtube_profile(&app)?;
+    tauri::async_runtime::spawn_blocking(move || crate::youtube_history::read(&profile))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 async fn detect_vacuumtube(app: tauri::AppHandle) -> Result<Option<AppEntry>, String> {
     platform::supported()?;
@@ -488,10 +519,14 @@ fn browser_target(a: &AppEntry) -> bool {
     .any(|b| p.ends_with(b))
 }
 #[tauri::command]
-async fn launch_app(app: tauri::AppHandle, id: String) -> Result<SessionView, String> {
+async fn launch_app(
+    app: tauri::AppHandle,
+    id: String,
+    youtube_video: Option<String>,
+) -> Result<SessionView, String> {
     platform::supported()?;
     let state = app.state::<State>();
-    if state.sessions.lock().unwrap().contains_key(&id) {
+    if youtube_video.is_none() && state.sessions.lock().unwrap().contains_key(&id) {
         resume_app(app.clone(), id.clone())?;
         return Ok(state
             .sessions
@@ -520,10 +555,12 @@ async fn launch_app(app: tauri::AppHandle, id: String) -> Result<SessionView, St
         .cloned();
     let result = if let Some(item) = item {
         let cloned = app.clone();
-        tauri::async_runtime::spawn_blocking(move || launch_tracked(&cloned, item))
-            .await
-            .map_err(|e| e.to_string())
-            .and_then(|r| r)
+        tauri::async_runtime::spawn_blocking(move || {
+            launch_tracked(&cloned, item, youtube_video.as_deref())
+        })
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r)
     } else {
         Err("App not found.".into())
     };
@@ -537,7 +574,20 @@ async fn launch_app(app: tauri::AppHandle, id: String) -> Result<SessionView, St
     }
     result
 }
-fn launch_tracked(app: &tauri::AppHandle, item: AppEntry) -> Result<SessionView, String> {
+fn launch_tracked(
+    app: &tauri::AppHandle,
+    mut item: AppEntry,
+    youtube_video: Option<&str>,
+) -> Result<SessionView, String> {
+    if let Some(video) = youtube_video {
+        if !crate::vacuumtube::is_vacuumtube(&item) || !crate::vacuumtube::valid_video_id(video) {
+            return Err("Invalid YouTube playback request.".into());
+        }
+        item.target.args.extend([
+            "--deeplink".into(),
+            format!("https://www.youtube.com/watch?v={video}"),
+        ]);
+    }
     let state = app.state::<State>();
     let (before, windows) = platform::snapshot();
     let path = if item.target.kind == TargetKind::Executable && !browser_target(&item) {
@@ -551,6 +601,16 @@ fn launch_tracked(app: &tauri::AppHandle, item: AppEntry) -> Result<SessionView,
         })
     });
     let key = if let Some(p) = existing {
+        if youtube_video.is_some() {
+            // VacuumTube forwards this URL to its existing window.
+            platform::launch(&item)?;
+            if let Some(session) = state.sessions.lock().unwrap().get(&item.id) {
+                if let Some(window) = windows.iter().find(|w| w.process == p.key) {
+                    platform::focus_app(window);
+                }
+                return Ok(session.view(now(&state)));
+            }
+        }
         Some(p.key)
     } else {
         platform::launch(&item)?
@@ -707,7 +767,7 @@ async fn execute_remote(
             show_home(&app);
             Ok(())
         }
-        "launch" => launch_app(app, binding.app_id.ok_or("No app selected.")?)
+        "launch" => launch_app(app, binding.app_id.ok_or("No app selected.")?, None)
             .await
             .map(|_| ()),
         "desktop" => show_desktop(app),
@@ -1239,6 +1299,9 @@ pub fn run() {
             save_config,
             list_monitors,
             scan_apps,
+            connect_youtube,
+            disconnect_youtube,
+            youtube_history,
             detect_vacuumtube,
             vacuumtube_release,
             install_vacuumtube,

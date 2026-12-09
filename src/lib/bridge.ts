@@ -108,8 +108,8 @@ export async function save(config: Config, options: SaveOptions = {}): Promise<C
 }
 export const scan = (): Promise<AppEntry[]> =>
   native ? invoke("scan_apps") : unavailable();
-export const launch = (id: string): Promise<Session> =>
-  native ? invoke("launch_app", { id }) : unavailable();
+export const launch = (id: string, youtubeVideo?: string): Promise<Session> =>
+  native ? invoke("launch_app", { id, youtubeVideo }) : unavailable();
 export const resume = (id: string): Promise<void> =>
   native ? invoke("resume_app", { id }) : unavailable();
 export const closeApp = (id: string, force = false): Promise<void> =>
@@ -235,3 +235,9 @@ export const installYouTube = (): Promise<AppEntry | null> => native ? invoke('i
 export const cancelYouTubeInstall = (): Promise<void> => native ? invoke('cancel_vacuumtube_install') : Promise.resolve();
 export const youtubeProgress = (handler: (progress: VacuumTubeProgress) => void): Promise<() => void> =>
   native ? listen<VacuumTubeProgress>('vacuumtube-progress', event => handler(event.payload)) : Promise.resolve(() => {});
+
+export const readYouTubeHistory = (): Promise<import('./youtube-history').YouTubeHistoryRead> =>
+  native ? invoke('youtube_history') : unavailable();
+
+export const connectYouTube = (): Promise<void> => native ? invoke('connect_youtube') : unavailable();
+export const disconnectYouTube = (): Promise<void> => native ? invoke('disconnect_youtube') : unavailable();

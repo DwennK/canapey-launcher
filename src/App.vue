@@ -6,6 +6,8 @@ import {
 import { categories, categoryFor, sortApps, type AppCategory } from "./lib/library";
 import { removeLibraryApp, restoreLibraryApp, type RemovedApp } from "./lib/library-editing";
 import SiloRow from './components/SiloRow.vue';
+import ContinueRow from './components/ContinueRow.vue';
+import { useYouTubeHistory } from './lib/youtube-history';
 import RemovalNotice from "./components/RemovalNotice.vue";
 import { appDescription } from './lib/app-identity';
 import { isVacuumTube, registerYouTube } from './lib/youtube';
@@ -13,6 +15,10 @@ const YouTubeSetup = defineAsyncComponent(() => import('./components/YouTubeSetu
 const siloTile: Tile = { id: 'catalog-silo', name: 'Silo', theme: 'silo' };
 const rommTile: Tile = { id: 'catalog-romm', name: 'RomM', theme: 'launchbox' };
 type ServerApp = 'silo' | 'romm';
+const serverServices = [
+  { id: 'silo', name: 'Silo', label: 'Silo server address', icon: 'monitor' },
+  { id: 'romm', name: 'RomM', label: 'RomM server address', icon: 'controller' },
+] as const;
 const serverKey = (app: ServerApp) => `canapey-${app}-server`;
 const savedServer = (app: ServerApp) => localStorage.getItem(serverKey(app)) ?? '';
 const serverApp = ref<ServerApp>('silo');
@@ -22,6 +28,44 @@ const serverEditing = ref(false);
 const serverOpening = ref(false);
 const siloRows = ref<InstanceType<typeof SiloRow>[]>([]);
 const siloRow = computed(() => siloRows.value[0]);
+const youtubeRows = ref<InstanceType<typeof ContinueRow>[]>([]);
+const youtubeRow = computed(() => youtubeRows.value[0]);
+const {
+  history: youtubeHistory, enabled: youtubeEnabled, updated: youtubeUpdated,
+  state: youtubeState, loading: youtubeLoading, enable: enableYouTubeHistory, refresh: refreshYouTube,
+} = useYouTubeHistory(api.readYouTubeHistory);
+const youtubeItems = computed(() => youtubeHistory.value.map(card => ({
+  ...card, label: t('Resume {0} · {1}%', [card.title, card.percent]),
+  image: `https://i.ytimg.com/vi/${card.id}/hqdefault.jpg`,
+})));
+const youtubeStatus = computed(() => {
+  if (youtubeLoading.value) return t('Refreshing YouTube history…');
+  if (youtubeState.value === 'signed-out') return t('Sign in to YouTube to show your history.');
+  if (youtubeState.value === 'unavailable') return t('YouTube history is temporarily unavailable.');
+  if (youtubeState.value === 'busy') return t('Close the YouTube sign-in window to sync.');
+  if (youtubeUpdated.value) return t('Last updated {0}', [new Date(youtubeUpdated.value).toLocaleString()]);
+  return t('Waiting for YouTube history.');
+});
+const youtubeAccountBusy = ref(false);
+async function changeYouTubeConnection(connect: boolean) {
+  if (youtubeAccountBusy.value) return;
+  youtubeAccountBusy.value = true;
+  try {
+    if (connect) await api.connectYouTube();
+    else await api.disconnectYouTube();
+    enableYouTubeHistory(connect);
+  } catch (error) {
+    notify(error);
+  } finally {
+    youtubeAccountBusy.value = false;
+  }
+}
+function belowSilo(from: HTMLElement) {
+  if (!youtubeRow.value?.enter(from)) focusAllApps(from);
+}
+function aboveYouTube() {
+  if (!siloRow.value?.enter(document.activeElement)) focusTopApps();
+}
 const siloServer = ref(savedServer('silo'));
 
 async function configureServer(app: ServerApp, error = '', editAddress = !error) {
@@ -37,6 +81,9 @@ function loadServerAddress(app: ServerApp) {
 }
 async function editServerAddress(app: ServerApp) {
   await closePanel();
+  await showServerSettings(app);
+}
+async function showServerSettings(app: ServerApp) {
   loadServerAddress(app);
   await configureServer(app);
 }
@@ -90,15 +137,26 @@ async function saveYouTube(app: AppEntry) {
   youtubeDetected.value = result.app;
   return true;
 }
-async function openYouTube(app: AppEntry) {
+async function openYouTube(app: AppEntry, video?: string) {
   if (!(await saveYouTube(app))) throw new Error(t('The YouTube card was not saved. Try again.'));
   dismissPanels();
   await nextTick();
   selected.value = reconcileSelection(tiles.value.map(tile => tile.id), config.value.selectedId);
   await focusCard();
   const entry = config.value.apps.find(isVacuumTube)!;
-  await activate({id:entry.id,name:entry.name,theme:entry.theme,entry}, true);
+  if (video) {
+    const session = await api.launch(entry.id, video);
+    sessions.value = [...sessions.value.filter(s => s.appId !== entry.id), session];
+  } else await activate({id:entry.id,name:entry.name,theme:entry.theme,entry}, true);
 }
+async function resumeYouTube(video: string) {
+  await run(t('Open YouTube'), async () => {
+    const player = await api.detectYouTube();
+    if (player) await openYouTube(player, video);
+    else { pendingYouTubeVideo.value = video; await openPanel('youtube'); }
+  });
+}
+const pendingYouTubeVideo = ref<string>();
 import AddApps from "./components/AddApps.vue";
 import { controllerLabels } from "./lib/controller-labels";
 import { CardHold } from "./lib/hold";
@@ -842,6 +900,9 @@ function select(index: number) {
   sound();
   selectionChanged();
 }
+watch(panel, (next, previous) => {
+  if (previous === 'youtube' && next !== 'youtube') pendingYouTubeVideo.value = undefined;
+});
 async function openPanel(p: Panel) {
   if (youtubeBusy.value) return;
   cancelHold();
@@ -1130,7 +1191,7 @@ function dispatch(action: Action) {
     else void activate();
     return;
   }
-  if (siloRow.value?.navigate(action)) return;
+  if (siloRow.value?.navigate(action) || youtubeRow.value?.navigate(action)) return;
   if (!element.matches('.app-card[data-focus-key^="app:"]')) {
     if (element.closest("footer") && action === "up") {
       void focusCard();
@@ -1153,11 +1214,11 @@ function dispatch(action: Action) {
     return;
   }
   if (top && action === 'down') {
-    if (!siloRow.value?.enter(element)) focusAllApps(element);
+    if (!siloRow.value?.enter(element)) belowSilo(element);
     return;
   }
   if (!top && action === 'up' && selected.value < firstRowSize + columns.value) {
-    if (!siloRow.value?.enter(element)) focusTopApps();
+    if (!youtubeRow.value?.enter(element)) aboveYouTube();
     return;
   }
   const start = top ? 0 : firstRowSize;
@@ -1636,6 +1697,7 @@ onMounted(async () => {
         const returningToEpisode = !panel.value && document.activeElement?.matches('.silo-episode');
         if (!returningToEpisode && (!preservePanel || !panel.value)) dispatch("home");
         void siloRow.value?.refresh();
+        void refreshYouTube();
         clock.value = new Date();
         requestAnimationFrame(() =>
           requestAnimationFrame(() => void api.returnReady()),
@@ -1821,7 +1883,10 @@ onUnmounted(() => {
           </div>
         </section>
         <SiloRow v-if="row.start === 0 && native && siloServer" ref="siloRows" :server="siloServer"
-          @resume="resumeSilo" @apps="focusTopApps" @all-apps="focusAllApps" />
+          @resume="resumeSilo" @apps="focusTopApps" @all-apps="belowSilo" />
+        <ContinueRow v-if="row.start === 0 && native" ref="youtubeRows" service="youtube"
+          :heading="t('Continue watching on YouTube')" :cards="youtubeItems"
+          @resume="resumeYouTube" @apps="aboveYouTube" @all-apps="focusAllApps" />
       </template>
     </div>
     <footer class="bottom-bar" :inert="!!panel || !!keyboardTarget || !!choiceTarget">
@@ -1958,7 +2023,7 @@ onUnmounted(() => {
             </template>
             <button type="button" class="small-button" @click="closePanel">{{ t('Return to Canapey') }}</button>
           </form>
-          <YouTubeSetup v-else-if="panel === 'youtube'" :native="native" :save-app="saveYouTube" :open-app="openYouTube" @busy="youtubeBusy = $event" @detected="youtubeDetected = $event" />
+          <YouTubeSetup v-else-if="panel === 'youtube'" :native="native" :save-app="saveYouTube" :open-app="app => openYouTube(app, pendingYouTubeVideo)" @busy="youtubeBusy = $event" @detected="youtubeDetected = $event" />
           <div v-else-if="panel === 'repair' && repairApp" class="repair-location">
             <h3>{{ repairApp.name }}</h3>
             <dl><dt>{{ t('Saved location') }}</dt><dd>{{ repairApp.target.value }}</dd>
@@ -2114,6 +2179,29 @@ onUnmounted(() => {
                   </div>
                 </template>
                 <div v-if="settingsRoute === 'system'" class="system-actions"><button class="small-button" @click="run(t('Return to Windows'), api.desktop)"><Icon name="monitor" :size="20" />{{ t('Return to the Windows desktop') }}</button><button class="small-button" @click="openPanel('power')"><Icon name="power" :size="20" />{{ t('Power') }}</button></div>
+                <template v-if="settingsRoute === 'services'">
+                  <div class="manage-app">
+                    <button class="manage-name" data-focus-key="services:youtube" @click="openPanel('youtube')">
+                      <Icon name="play" /><span>YouTube<small>{{ t('Manage the VacuumTube player') }}</small></span>
+                    </button>
+                  </div>
+                  <div class="setting-row">
+                    <span>{{ t('Continue watching on YouTube') }}<small>{{ t('Sign in with the YouTube channel you use on your phone and in VacuumTube. Close the sign-in window to sync up to five unfinished videos.') }}</small></span>
+                  </div>
+                  <div class="system-actions">
+                    <button v-if="!youtubeEnabled || youtubeState === 'signed-out' || youtubeState === 'unavailable'" class="small-button" :disabled="!native || youtubeAccountBusy" @click="changeYouTubeConnection(true)">{{ youtubeEnabled ? t('Reconnect YouTube') : t('Connect YouTube') }}</button>
+                    <template v-if="youtubeEnabled">
+                      <button class="small-button" :disabled="youtubeAccountBusy || youtubeLoading" @click="refreshYouTube(true)"><Icon name="refresh" :size="18" />{{ t('Refresh') }}</button>
+                      <button class="small-button" :disabled="youtubeAccountBusy" @click="changeYouTubeConnection(false)">{{ t('Disconnect YouTube') }}</button>
+                      <span role="status">{{ youtubeStatus }}</span>
+                    </template>
+                  </div>
+                  <div v-for="server in serverServices" :key="server.id" class="manage-app">
+                    <button class="manage-name" :data-focus-key="'services:' + server.id" @click="showServerSettings(server.id)">
+                      <Icon :name="server.icon" /><span>{{ server.name }}<small>{{ t(server.label) }}</small></span>
+                    </button>
+                  </div>
+                </template>
                 <template v-if="settingsRoute === 'apps'"
                   ><div class="content-heading">
                     <h3>{{ t('Your apps') }}</h3>

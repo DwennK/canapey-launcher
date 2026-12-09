@@ -16,3 +16,22 @@ export function registerYouTube(config: Config, detected: AppEntry): { config: C
   const apps = existing ? config.apps.map(value => value.id === existing.id ? app : value) : [...config.apps, app];
   return {config: {...config, apps, selectedId: app.id}, app};
 }
+
+export interface YouTubeHistoryCard {
+  id: string;
+  title: string;
+  percent: number;
+}
+
+export function youtubeCards(value: unknown): YouTubeHistoryCard[] {
+  if (!Array.isArray(value)) return [];
+  const cards = new Map<string, YouTubeHistoryCard>();
+  for (const item of value) {
+    if (!item || typeof item.id !== 'string' || !/^[\w-]{11}$/.test(item.id) ||
+        typeof item.title !== 'string' || !item.title.trim() || !Number.isFinite(item.percent) ||
+        item.percent <= 0 || item.percent >= 100 || cards.has(item.id)) continue;
+    cards.set(item.id, { id: item.id, title: item.title.trim().slice(0, 300), percent: item.percent });
+    if (cards.size === 5) break;
+  }
+  return [...cards.values()];
+}

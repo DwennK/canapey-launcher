@@ -13,6 +13,13 @@ const MAX_INSTALLER: u64 = 512 * 1024 * 1024;
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
+pub fn valid_video_id(value: &str) -> bool {
+    value.len() == 11
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+
 pub fn is_vacuumtube(app: &crate::model::AppEntry) -> bool {
     matches!(app.target.kind, crate::model::TargetKind::Executable)
         && app

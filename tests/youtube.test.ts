@@ -35,3 +35,18 @@ describe('YouTube catalog and installation registration',()=>{
   expect(initial.apps).toHaveLength(250);
  });
 });
+
+describe('YouTube history cards', () => {
+  it('keeps up to five unique, incomplete videos with validated IDs', async () => {
+    const { youtubeCards } = await import('../src/lib/youtube');
+    const card = { id: 'abcdefghij0', title: '  Clip  ', percent: 17 };
+    const result = youtubeCards([
+      { ...card, percent: 100 }, { ...card, percent: 0 }, { ...card, id: 'bad/link' },
+      ...Array.from({ length: 7 }, (_, i) => ({ ...card, id: 'abcdefghij' + i })),
+      card,
+    ]);
+    expect(result).toHaveLength(5);
+    expect(result[0]).toEqual({ ...card, title: 'Clip' });
+    expect(new Set(result.map(c => c.id)).size).toBe(5);
+  });
+});

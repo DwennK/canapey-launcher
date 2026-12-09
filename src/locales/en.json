@@ -841,5 +841,19 @@
   "Open Silo": "Open Silo",
   "Retry": "Retry",
   "Card restored.": "Card restored.",
-  "Change server address": "Change server address"
+  "Change server address": "Change server address",
+  "Continue watching on YouTube": "Continue watching on YouTube",
+  "Services": "Services",
+  "Manage media players and server connections.": "Manage media players and server connections.",
+  "Manage the VacuumTube player": "Manage the VacuumTube player",
+  "Refreshing YouTube history…": "Refreshing YouTube history…",
+  "Sign in to YouTube to show your history.": "Sign in to YouTube to show your history.",
+  "YouTube history is temporarily unavailable.": "YouTube history is temporarily unavailable.",
+  "Last updated {0}": "Last updated {0}",
+  "Waiting for YouTube history.": "Waiting for YouTube history.",
+  "Close the YouTube sign-in window to sync.": "Close the YouTube sign-in window to sync.",
+  "Sign in with the YouTube channel you use on your phone and in VacuumTube. Close the sign-in window to sync up to five unfinished videos.": "Sign in with the YouTube channel you use on your phone and in VacuumTube. Close the sign-in window to sync up to five unfinished videos.",
+  "Connect YouTube": "Connect YouTube",
+  "Reconnect YouTube": "Reconnect YouTube",
+  "Disconnect YouTube": "Disconnect YouTube"
 }
