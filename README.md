@@ -15,12 +15,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows_11-x64-28435B?style=flat-square" alt="Windows 11 x64">
-  <a href="https://github.com/DwennK/canapey-launcher/releases"><img src="https://img.shields.io/badge/0.12.1-experimental-78664E?style=flat-square" alt="Version 0.12.1 — experimental"></a>
+  <a href="https://github.com/DwennK/canapey-launcher/releases"><img src="https://img.shields.io/badge/0.13.0-experimental-78664E?style=flat-square" alt="Version 0.13.0 — experimental"></a>
   <img src="https://img.shields.io/badge/Tauri_2-Rust_%2B_Vue_3-344C44?style=flat-square" alt="Built with Tauri 2, Rust and Vue 3">
 </p>
 
 <p align="center">
-  <a href="https://github.com/DwennK/canapey-launcher/releases/tag/v0.12.1"><strong>Windows downloads</strong></a> ·
+  <a href="https://github.com/DwennK/canapey-launcher/releases/tag/v0.13.0"><strong>Windows downloads</strong></a> ·
   <a href="#quick-start">Build from source</a> ·
   <a href="CHANGELOG.md">Release notes</a> ·
   <a href="https://github.com/DwennK/canapey-launcher/issues">Report an issue</a>
@@ -87,6 +87,7 @@ The current source uses English throughout. First-launch system-language detecti
 | Area | Available in the current implementation |
 | --- | --- |
 | **Home** | Six primary app cards, a scrolling All apps section, contextual backdrops and remembered selection |
+| **YouTube** | In **Settings → Services → Connect YouTube**, sign in with the channel you use on your phone and close the Edge window. Canapey uses a dedicated local browser profile to update up to five unfinished videos at startup and every five minutes while visible. Select a card to resume in VacuumTube with the same channel. Disconnect YouTube in Services to remove the profile and cards. |
 | **Silo** | Open the Silo card, enter your HTTP or HTTPS server address, and sign in on Silo. Arrows move between controls, OK selects, and Back closes menus or returns to the previous poster. Home pauses playback and recalls Canapey. Below the apps, Home shows the first five cards from the active Silo profile’s Continue Watching row in server order, including upcoming episodes at 0:00. Cards with playback progress show a bar. Select a card and press OK to open it in Silo. |
 | **App discovery** | On-demand import from Start menus, desktops, App Paths and Windows packaged-app identities; no whole-drive scan |
 | **Shortcuts** | Executables, Windows shortcuts and supported URIs; add websites with a URL, name and optional image, opening in the default browser |
@@ -103,7 +104,7 @@ The current source uses English throughout. First-launch system-language detecti
 
 ## Downloads
 
-**Current project version: 0.12.1.** Download the Windows installer from [the v0.12.1 prerelease](https://github.com/DwennK/canapey-launcher/releases/tag/v0.12.1), alongside its release notes and `SHA256SUMS.txt`.
+**Current project version: 0.13.0.** Download the Windows installer from [the v0.13.0 prerelease](https://github.com/DwennK/canapey-launcher/releases/tag/v0.13.0), alongside its release notes and `SHA256SUMS.txt`.
 
 | Platform | Distribution | Status |
 | --- | --- | --- |

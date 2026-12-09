@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0 — 2026-12-09
+
+- Connect YouTube in **Settings → Services** to see up to five unfinished videos from your account on Home. Canapey refreshes the row at startup and while Home is open, even with VacuumTube closed. Select a video to resume in VacuumTube using the same YouTube channel.
+- Manage the VacuumTube player and Silo and RomM server addresses in Services. Disconnecting YouTube removes its dedicated browser profile and cached cards from this PC.
+- Include upcoming Silo episodes on Home alongside items already in progress.
+
 ## 0.12.1 — 2026-12-08
 
 - Browse six apps on the first Home row and scroll down for the rest. Remove app favorites and the separate Library screen.
