@@ -84,6 +84,7 @@ pub fn start(app: tauri::AppHandle) {
         use crate::{home_shortcut::HomeShortcut, platform::XboxInput, runtime::State};
         use std::sync::atomic::Ordering;
         let input = XboxInput::new();
+        let mut assist = crate::assist::AssistButtons::default();
         let mut shortcut = HomeShortcut::default();
         let started = Instant::now();
         loop {
@@ -102,6 +103,7 @@ pub fn start(app: tauri::AppHandle) {
             } else {
                 &settings.return_shortcut
             };
+            shortcut.assist_enabled = settings.assist_shortcuts;
             let event = shortcut.tick(
                 pads,
                 mode,
@@ -120,7 +122,18 @@ pub fn start(app: tauri::AppHandle) {
             }
             let home = event.home;
             drop(m);
-            if home {
+            let trigger = assist.tick(
+                pads,
+                settings.assist_shortcuts && mode != "test" && mode != "disabled",
+                started.elapsed().as_millis() as u64,
+            );
+            if let Some(trigger) = trigger.or(event.assist.then_some(crate::assist::Trigger::Menu))
+            {
+                match trigger {
+                    crate::assist::Trigger::Menu => crate::platform::request_assist(&app, false),
+                    crate::assist::Trigger::Rescue => crate::runtime::show_home(&app),
+                }
+            } else if home {
                 crate::runtime::show_home(&app);
             }
             std::thread::sleep(Duration::from_millis(12));

@@ -189,6 +189,9 @@ pub fn validate_bindings(bindings: &[RemoteBinding]) -> Result<(), String> {
             "audio",
             "power",
             "desktop",
+            "assist",
+            "assistKeyboard",
+            "rescue",
             "taskView",
             "closeWindow",
             "escape",
@@ -356,7 +359,14 @@ mod tests {
             b.action = action.into();
             assert!(validate_bindings(&[b]).is_ok());
         }
-        for action in ["taskView", "closeWindow", "escape"] {
+        for action in [
+            "taskView",
+            "closeWindow",
+            "escape",
+            "assist",
+            "assistKeyboard",
+            "rescue",
+        ] {
             let mut b = binding("info", "F10");
             b.action = action.into();
             assert!(validate_bindings(&[b]).is_ok());

@@ -24,6 +24,7 @@ export interface AppEntry {
   background: string | null;
   icon: string | null;
   source: string;
+  windowMode?: "maximize" | "tv" | "preserve";
 }
 export interface Settings {
   locale: import("./i18n").Locale | null;
@@ -42,6 +43,8 @@ export interface Settings {
   backgroundBrightness: number;
   backgroundBlur: number;
   deadzone: number;
+  assistShortcuts: boolean;
+  autoKeyboard: boolean;
   returnShortcut: "xbox" | "startBack" | "shouldersStart" | "disabled";
   remoteHome: RemoteShortcut | null; // Legacy Home-only configuration, migrated on load.
   remoteBindings: RemoteBinding[];
@@ -54,7 +57,7 @@ export interface RemoteShortcut {
   alt: boolean;
   shift: boolean;
 }
-export type RemoteAction = 'home' | 'up' | 'down' | 'left' | 'right' | 'accept' | 'back' | 'menu' | 'options' | 'library' | 'audio' | 'power' | 'desktop' | 'taskView' | 'closeWindow' | 'escape' | 'launch' | 'volumeUp' | 'volumeDown' | 'mute' | 'playPause' | 'previousTrack' | 'nextTrack' | 'stop';
+export type RemoteAction = 'home' | 'up' | 'down' | 'left' | 'right' | 'accept' | 'back' | 'menu' | 'options' | 'library' | 'audio' | 'power' | 'desktop' | 'assist' | 'assistKeyboard' | 'rescue' | 'taskView' | 'closeWindow' | 'escape' | 'launch' | 'volumeUp' | 'volumeDown' | 'mute' | 'playPause' | 'previousTrack' | 'nextTrack' | 'stop';
 export interface RemoteBinding {
   button: string;
   key: RemoteShortcut;
@@ -133,6 +136,8 @@ export const defaults = (): Config => ({
     backgroundBrightness: 1,
     backgroundBlur: 0,
     deadzone: 0.24,
+    assistShortcuts: true,
+    autoKeyboard: false,
     returnShortcut: "xbox",
     remoteHome: null,
     remoteBindings: [],

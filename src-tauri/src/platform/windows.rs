@@ -1,8 +1,10 @@
+mod assist_window;
 use crate::{
     input::{stick, ControllerSnapshot, Direction, Hold, Repeater},
     model::{deduplicate, AppEntry, Target, TargetKind},
     tracking::{Process, ProcessKey, Window},
 };
+pub use assist_window::*;
 use std::{
     collections::HashMap,
     ffi::OsStr,
@@ -111,7 +113,7 @@ pub fn focus(handle: isize) -> bool {
     focus_window(handle, false)
 }
 pub fn focus_app(window: &Window) -> bool {
-    window_still_owned(window) && focus_window(window.handle, true)
+    focus_preferred(window, true)
 }
 fn can_maximize(hwnd: HWND) -> bool {
     unsafe {
@@ -515,6 +517,7 @@ pub fn scan(cache: &Path, single: Option<&Path>) -> Result<Vec<AppEntry>, String
                     background: None,
                     icon: f.icon,
                     source: f.source,
+                    window_mode: Default::default(),
                 }
             })
             .collect(),
@@ -642,6 +645,7 @@ pub fn start_controller(app: tauri::AppHandle) {
         let mut pending_accept = None;
         let mut block_until_release = false;
         let mut was_foreground = false;
+        let mut was_assist = false;
         let mut was_testing = false;
         let mut test_exit = Hold::default();
         let mut test_direction = None;
@@ -661,7 +665,9 @@ pub fn start_controller(app: tauri::AppHandle) {
         publish(&gilrs, active);
         loop {
             let now = start.elapsed().as_millis() as u64;
-            let foreground = launcher_in_foreground(&app);
+            let assist = foreground_webview(&app, "assist").is_some();
+            let recipient = if assist { "assist" } else { "main" };
+            let foreground = assist || launcher_in_foreground(&app);
             let state = app.state::<crate::runtime::State>();
             let mut testing = state.controller_test.load(Ordering::SeqCst);
             if testing && !foreground {
@@ -679,21 +685,25 @@ pub fn start_controller(app: tauri::AppHandle) {
                 pending_menu = None;
                 pending_accept = None;
                 block_until_release = true;
-                let _ = app.emit("input", "accept-cancel");
+                let _ = app.emit_to(recipient, "input", "accept-cancel");
                 was_testing = testing;
             }
-            if last_tick.elapsed() > Duration::from_secs(2) || foreground != was_foreground {
+            if last_tick.elapsed() > Duration::from_secs(2)
+                || foreground != was_foreground
+                || assist != was_assist
+            {
                 repeat.reset();
                 previous = None;
                 hold = Hold::default();
                 buttons.clear();
                 pending_menu = None;
                 pending_accept = None;
-                let _ = app.emit("input", "accept-cancel");
+                let _ = app.emit_to(recipient, "input", "accept-cancel");
                 block_until_release = true;
             }
             last_tick = Instant::now();
             was_foreground = foreground;
+            was_assist = assist;
             while let Some(event) = gilrs.next_event() {
                 match event.event {
                     EventType::Connected | EventType::Disconnected => {
@@ -707,7 +717,7 @@ pub fn start_controller(app: tauri::AppHandle) {
                         active = None;
                         pending_menu = None;
                         pending_accept = None;
-                        let _ = app.emit("input", "accept-cancel");
+                        let _ = app.emit_to(recipient, "input", "accept-cancel");
                     }
                     EventType::ButtonPressed(b, _) => {
                         active = Some(event.id);
@@ -717,13 +727,13 @@ pub fn start_controller(app: tauri::AppHandle) {
                             match b {
                                 Button::South => {
                                     pending_accept = Some(event.id);
-                                    let _ = app.emit("input", "accept-down");
+                                    let _ = app.emit_to(recipient, "input", "accept-down");
                                 }
                                 Button::West => {
-                                    let _ = app.emit("input", "options");
+                                    let _ = app.emit_to(recipient, "input", "options");
                                 }
                                 Button::East => {
-                                    let _ = app.emit("input", "back");
+                                    let _ = app.emit_to(recipient, "input", "back");
                                 }
                                 Button::Start => pending_menu = Some(event.id),
                                 _ => {}
@@ -739,7 +749,7 @@ pub fn start_controller(app: tauri::AppHandle) {
                             } else {
                                 "accept-cancel"
                             };
-                            let _ = app.emit("input", action);
+                            let _ = app.emit_to(recipient, "input", action);
                         }
                         if b == Button::Start
                             && pending_menu.take() == Some(event.id)
@@ -747,7 +757,7 @@ pub fn start_controller(app: tauri::AppHandle) {
                             && !block_until_release
                             && !testing
                         {
-                            let _ = app.emit("input", "menu");
+                            let _ = app.emit_to(recipient, "input", "menu");
                         }
                     }
                     EventType::AxisChanged(_, v, _) if v.abs() > 0.4 => {
@@ -840,10 +850,16 @@ pub fn start_controller(app: tauri::AppHandle) {
                         }
                         _ => false,
                     };
+                if settings.assist_shortcuts
+                    && pressed(Button::LeftTrigger)
+                    && pressed(Button::RightTrigger)
+                {
+                    pending_menu = None;
+                }
                 if combination {
                     pending_menu = None;
                     if pending_accept.take().is_some() {
-                        let _ = app.emit("input", "accept-cancel");
+                        let _ = app.emit_to(recipient, "input", "accept-cancel");
                     }
                 }
                 if hold.tick(combination && !block_until_release, now, settings.hold_ms) {
@@ -879,7 +895,7 @@ pub fn start_controller(app: tauri::AppHandle) {
                 }
                 if foreground && !block_until_release {
                     if let Some(d) = repeat.tick(d, now) {
-                        let _ = app.emit("input", d.action());
+                        let _ = app.emit_to(recipient, "input", d.action());
                     }
                 } else {
                     repeat.reset();
@@ -1208,6 +1224,17 @@ mod tests {
                 DispatchMessageW(&message);
             }
         }
+    }
+    #[test]
+    fn assist_identifies_owned_dialogs_and_rejects_recycled_processes() {
+        let owner = TestWindow::new("STATIC", WS_OVERLAPPEDWINDOW, 0, std::ptr::null_mut());
+        let popup = TestWindow::new("STATIC", WS_POPUP | WS_CAPTION, 0, owner.0);
+        assert!(is_dialog(&popup.tracked()));
+        assert!(!is_dialog(&owner.tracked()));
+        let mut stale = owner.tracked();
+        stale.process.born += 1;
+        assert!(!focus_preferred(&stale, false));
+        assert!(!focus_preferred(&stale, true));
     }
     #[test]
     fn maximization_keeps_window_controls_and_normal_close() {

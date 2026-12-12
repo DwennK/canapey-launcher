@@ -18,6 +18,7 @@ pub struct Window {
 }
 #[derive(Debug, Clone)]
 pub struct Session {
+    pub window_mode: crate::model::WindowMode,
     pub app_id: String,
     pub name: String,
     pub known: HashSet<ProcessKey>,
@@ -42,7 +43,10 @@ pub struct SessionView {
 }
 impl Session {
     pub fn maximize_new_windows(&mut self, mut maximize: impl FnMut(&Window) -> bool) {
-        if self.untracked || self.closing_at.is_some() {
+        if self.untracked
+            || self.closing_at.is_some()
+            || self.window_mode == crate::model::WindowMode::Preserve
+        {
             return;
         }
         self.maximized_windows.retain(|(handle, process)| {
@@ -153,6 +157,7 @@ mod tests {
     }
     fn session() -> Session {
         Session {
+            window_mode: Default::default(),
             app_id: "x".into(),
             name: "X".into(),
             known: HashSet::from([p(1, 0, 1).key]),
@@ -234,6 +239,17 @@ mod tests {
         assert!(!s.owned.contains(&other.key));
         s.closing_at = Some(500);
         assert!(!s.view(6000).can_force);
+    }
+    #[test]
+    fn preserve_mode_never_moves_a_window() {
+        let mut s = session();
+        s.window_mode = crate::model::WindowMode::Preserve;
+        s.windows.push(Window {
+            handle: 11,
+            process: ProcessKey { pid: 1, born: 1 },
+        });
+        s.maximize_new_windows(|_| panic!("manual window size must be preserved"));
+        assert!(s.maximized_windows.is_empty());
     }
     #[test]
     fn delayed_child_window_is_maximized_once_when_ready() {

@@ -10,6 +10,9 @@ pub const RB: u16 = 0x0200;
 #[derive(Default)]
 pub struct HomeShortcut {
     previous: [Option<u16>; 4],
+    guide_started: [Option<u64>; 4],
+    pub assist_enabled: bool,
+    last_assist: bool,
     holds: [Hold; 4],
     mode: String,
     last_tick: Option<u64>,
@@ -19,6 +22,7 @@ pub struct HomeShortcut {
 pub struct ShortcutEvent {
     pub guide: bool,
     pub home: bool,
+    pub assist: bool,
 }
 
 impl HomeShortcut {
@@ -31,12 +35,15 @@ impl HomeShortcut {
         hold_ms: u64,
     ) -> ShortcutEvent {
         let reset = self.mode != mode
+            || self.last_assist != self.assist_enabled
             || self
                 .last_tick
                 .is_some_and(|last| now.saturating_sub(last) > 2000);
         if reset {
             self.holds = Default::default();
             self.previous = [None; 4];
+            self.last_assist = self.assist_enabled;
+            self.guide_started = [None; 4];
             self.mode = mode.into();
         }
         self.last_tick = Some(now);
@@ -45,13 +52,29 @@ impl HomeShortcut {
             let previous = self.previous[slot];
             self.previous[slot] = buttons;
             let Some(buttons) = buttons else {
+                self.guide_started[slot] = None;
                 self.holds[slot] = Hold::default();
                 continue;
             };
             // A held Guide at startup/reconnect/mode change is not a fresh press.
             let guide = previous.is_some_and(|p| p & GUIDE == 0) && buttons & GUIDE != 0;
             event.guide |= guide;
-            event.home |= mode == "xbox" && guide;
+            if mode == "xbox" && self.assist_enabled {
+                if guide {
+                    self.guide_started[slot] = Some(now);
+                }
+                if let Some(start) = self.guide_started[slot] {
+                    if now.saturating_sub(start) >= 1500 {
+                        self.guide_started[slot] = None;
+                        event.assist = true;
+                    } else if buttons & GUIDE == 0 {
+                        self.guide_started[slot] = None;
+                        event.home = true;
+                    }
+                }
+            } else {
+                event.home |= mode == "xbox" && guide;
+            }
             let mask = match mode {
                 "xbox" | "startBack" => START | BACK,
                 "shouldersStart" => LB | RB | START,
@@ -89,6 +112,25 @@ mod tests {
     }
     fn pad(b: u16) -> [Option<u16>; 4] {
         [Some(b), None, None, None]
+    }
+
+    #[test]
+    fn short_guide_returns_on_release_and_long_guide_opens_assist_only() {
+        let mut r = HomeShortcut {
+            assist_enabled: true,
+            ..Default::default()
+        };
+        r.tick(pad(0), "xbox", true, 0, 1200);
+        assert!(!r.tick(pad(GUIDE), "xbox", true, 10, 1200).home);
+        assert!(r.tick(pad(0), "xbox", true, 200, 1200).home);
+        r.tick(pad(GUIDE), "xbox", true, 300, 1200);
+        assert!(!r.tick(pad(GUIDE), "xbox", true, 1799, 1200).assist);
+        assert!(r.tick(pad(GUIDE), "xbox", true, 1800, 1200).assist);
+        assert!(!r.tick(pad(GUIDE), "xbox", true, 1900, 1200).assist);
+        assert!(!r.tick(pad(0), "xbox", true, 2000, 1200).home);
+        r.tick(pad(GUIDE), "xbox", true, 2100, 1200);
+        r.tick([None; 4], "xbox", true, 2150, 1200);
+        assert!(!r.tick(pad(0), "xbox", true, 2200, 1200).home);
     }
 
     #[test]

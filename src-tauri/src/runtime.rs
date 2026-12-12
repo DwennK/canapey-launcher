@@ -24,7 +24,7 @@ pub struct State {
     pub controller: Mutex<Option<String>>,
     pub controller_test: AtomicBool,
     store: ConfigStore,
-    sessions: Mutex<HashMap<String, Session>>,
+    pub(crate) sessions: Mutex<HashMap<String, Session>>,
     launching: Mutex<HashSet<String>>,
     warning: Mutex<Option<String>>,
     started: Instant,
@@ -35,7 +35,7 @@ pub struct State {
     updating: AtomicBool,
     scan_busy: AtomicBool,
     update: Mutex<Option<tauri_plugin_updater::Update>>,
-    active: Mutex<Option<String>>,
+    pub(crate) active: Mutex<Option<String>>,
 }
 fn now(state: &State) -> u64 {
     state.started.elapsed().as_millis() as u64
@@ -65,13 +65,15 @@ fn foreground(app: &tauri::AppHandle) {
             if !platform::focus(h.0 as isize) {
                 let _ = app.emit(
                     "native-error",
-                    "Select Canapey in the taskbar (Windows kept focus). ",
+                    "Windows kept focus. Try Home again or open Canapey Assist.",
                 );
             }
         }
     }
 }
 pub fn show_home(app: &tauri::AppHandle) {
+    #[cfg(windows)]
+    platform::dismiss_assist(app);
     return_to_launcher(app, false);
 }
 fn return_to_launcher(app: &tauri::AppHandle, preserve_panel: bool) {
@@ -474,6 +476,7 @@ async fn pick_application(app: tauri::AppHandle) -> Result<Option<AppEntry>, Str
         background: None,
         icon: None,
         source: "Ajout manuel".into(),
+        window_mode: Default::default(),
     }))
 }
 #[tauri::command]
@@ -620,6 +623,7 @@ fn launch_tracked(
     let owned = key.filter(|k| !baseline.contains(k)).into_iter().collect();
     let t = now(&state);
     let mut session = Session {
+        window_mode: item.window_mode,
         app_id: item.id.clone(),
         name: item.name,
         known,
@@ -635,10 +639,22 @@ fn launch_tracked(
         closing_at: None,
     };
     session.update(&before, &windows, t);
-    session.maximize_new_windows(platform::maximize);
+    #[cfg(windows)]
+    let tv = if item.window_mode == crate::model::WindowMode::Tv {
+        platform::assist_monitor(app)
+    } else {
+        None
+    };
+    session.maximize_new_windows(|w| {
+        #[cfg(windows)]
+        if let Some(m) = &tv {
+            platform::move_to_monitor(m, w);
+        }
+        platform::maximize(w)
+    });
     if existing.is_some() {
-        for w in &session.windows {
-            platform::focus_app(w);
+        if let Some(w) = session.windows.first() {
+            focus_session(w, item.window_mode);
         }
     }
     let view = session.view(t);
@@ -657,13 +673,23 @@ fn browser_target_value(value: &str) -> bool {
     .iter()
     .any(|b| p.ends_with(b))
 }
+fn focus_session(w: &crate::tracking::Window, mode: crate::model::WindowMode) -> bool {
+    #[cfg(windows)]
+    if mode == crate::model::WindowMode::Preserve {
+        return platform::focus_preferred(w, false);
+    }
+    #[cfg(not(windows))]
+    let _ = mode;
+    platform::focus_app(w)
+}
+
 #[tauri::command]
 fn resume_app(app: tauri::AppHandle, id: String) -> Result<(), String> {
     let state = app.state::<State>();
     let sessions = state.sessions.lock().unwrap();
     let session = sessions.get(&id).ok_or("App is not tracked.")?;
     if session.untracked {
-        return Err("Shared or unidentified window: use Alt+Tab to return to it.".into());
+        return Err("Select the shared window in Canapey Assist.".into());
     }
     let (_, windows) = platform::snapshot();
     let valid = session
@@ -676,11 +702,13 @@ fn resume_app(app: tauri::AppHandle, id: String) -> Result<(), String> {
         })
         .ok_or("The window is not available yet.")?;
     // Check all associated windows: the first in Z-order may be a dialog.
-    for window in &session.windows {
-        platform::maximize(window);
+    if session.window_mode != crate::model::WindowMode::Preserve {
+        for window in &session.windows {
+            platform::maximize(window);
+        }
     }
-    if !platform::focus_app(valid) {
-        return Err("Windows kept focus. Select the app in the taskbar.".into());
+    if !focus_session(valid, session.window_mode) {
+        return Err("Windows kept focus. Open Canapey Assist and choose Switch window.".into());
     }
     *state.active.lock().unwrap() = Some(id);
     Ok(())
@@ -729,6 +757,67 @@ fn show_desktop(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn open_assist(app: tauri::AppHandle, keyboard: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    platform::request_assist(&app, keyboard);
+    #[cfg(not(windows))]
+    let _ = (app, keyboard);
+    platform::supported()
+}
+
+#[cfg(windows)]
+#[tauri::command]
+fn assist_view(app: tauri::AppHandle) -> Option<platform::AssistView> {
+    platform::assist_view(&app)
+}
+
+#[cfg(windows)]
+#[tauri::command]
+async fn assist_action(
+    app: tauri::AppHandle,
+    action: String,
+    index: Option<usize>,
+    text: Option<String>,
+) -> Result<(), String> {
+    let handle = app.clone();
+    let restart = tauri::async_runtime::spawn_blocking(move || {
+        let text = zeroize::Zeroizing::new(text.unwrap_or_default());
+        platform::operate(&handle, &action, index, &text)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if let Some(id) = restart {
+        if let Err(e) = close_app(app.clone(), id.clone(), false) {
+            show_home(&app);
+            let _ = app.emit_to("main", "native-error", e);
+            return Ok(());
+        }
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while app
+            .state::<State>()
+            .sessions
+            .lock()
+            .unwrap()
+            .contains_key(&id)
+        {
+            if Instant::now() >= deadline {
+                let _ = app.emit_to(
+                    "main",
+                    "native-error",
+                    "Restart cancelled. Check for a save prompt.",
+                );
+                return Ok(());
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        if let Err(e) = launch_app(app.clone(), id, None).await {
+            let _ = app.emit_to("main", "native-error", e);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
 async fn audio_state() -> Result<crate::audio::AudioState, String> {
     tauri::async_runtime::spawn_blocking(platform::audio_state)
         .await
@@ -763,7 +852,8 @@ async fn execute_remote(
     binding: crate::remote_shortcut::RemoteBinding,
 ) -> Result<(), String> {
     match binding.action.as_str() {
-        "home" => {
+        "assist" | "assistKeyboard" => open_assist(app, binding.action == "assistKeyboard"),
+        "home" | "rescue" => {
             show_home(&app);
             Ok(())
         }
@@ -820,6 +910,13 @@ pub(crate) fn remote_dispatcher(
                 if let Err(error) = crate::silo::playback_press(&app, &binding.action) {
                     let _ = app.emit("native-error", error);
                 }
+                continue;
+            }
+            if pressed
+                && crate::remote_shortcut::interface_action(&binding.action)
+                && platform::foreground_webview(&app, "assist").is_some()
+            {
+                let _ = app.emit_to("assist", "input", &binding.action);
                 continue;
             }
             let focused = platform::foreground_webview(&app, "main").is_some();
@@ -1015,6 +1112,8 @@ async fn install_update(app: tauri::AppHandle) -> Result<(), String> {
 fn start_tracking(app: tauri::AppHandle) {
     std::thread::spawn(move || {
         let mut last = String::new();
+        #[cfg(windows)]
+        let mut pending_focus: Option<(String, isize)> = None;
         let mut display = String::new();
         let mut tick = 0u32;
         loop {
@@ -1023,16 +1122,66 @@ fn start_tracking(app: tauri::AppHandle) {
             if !state.sessions.lock().unwrap().is_empty() {
                 let (processes, windows) = platform::snapshot();
                 let time = now(&state);
+                #[cfg(windows)]
+                let tv = if state.sessions.lock().unwrap().values().any(|s| {
+                    s.window_mode == crate::model::WindowMode::Tv
+                        && s.windows
+                            .iter()
+                            .any(|w| !s.maximized_windows.contains(&(w.handle, w.process)))
+                }) {
+                    platform::assist_monitor(&app)
+                } else {
+                    None
+                };
+                #[cfg(windows)]
+                let allow_focus = app.get_webview_window("assist").is_none()
+                    && !platform::launcher_in_foreground(&app);
                 let mut sessions = state.sessions.lock().unwrap();
                 let mut ended = Vec::new();
                 for (id, s) in sessions.iter_mut() {
                     if s.update(&processes, &windows, time) {
                         ended.push(id.clone());
                     } else {
-                        s.maximize_new_windows(platform::maximize);
+                        #[cfg(windows)]
+                        let on_tv = s.window_mode == crate::model::WindowMode::Tv;
+                        s.maximize_new_windows(|w| {
+                            #[cfg(windows)]
+                            if on_tv {
+                                let Some(m) = &tv else { return false };
+                                platform::move_to_monitor(m, w);
+                            }
+                            platform::maximize(w)
+                        });
                     }
                 }
                 let active = state.active.lock().unwrap().clone();
+                #[cfg(windows)]
+                {
+                    if let Some(s) = active.as_ref().and_then(|id| sessions.get(id)).filter(|s| {
+                        !s.untracked
+                            && s.closing_at.is_none()
+                            && time.saturating_sub(s.launched_at) < 12000
+                    }) {
+                        let foreground = platform::foreground_handle();
+                        if allow_focus
+                            && !s.seen_window
+                            && pending_focus.as_ref().is_none_or(|(id, _)| id != &s.app_id)
+                        {
+                            pending_focus = Some((s.app_id.clone(), foreground));
+                        }
+                        if let Some(w) = s.windows.first() {
+                            if pending_focus.take().is_some_and(|(id, h)| {
+                                id == s.app_id && h == foreground && h != w.handle
+                            }) && s.owned.contains(&w.process)
+                                && allow_focus
+                            {
+                                focus_session(w, s.window_mode);
+                            }
+                        }
+                    } else {
+                        pending_focus = None;
+                    }
+                }
                 let return_home = active.as_ref().is_some_and(|id| ended.contains(id));
                 for id in ended {
                     sessions.remove(&id);
@@ -1042,6 +1191,8 @@ fn start_tracking(app: tauri::AppHandle) {
                     *state.active.lock().unwrap() = None;
                     if !state.updating.load(Ordering::SeqCst) {
                         // A completed app must not dismiss settings the user is using.
+                        #[cfg(windows)]
+                        platform::dismiss_assist(&app);
                         return_to_launcher(&app, true);
                     }
                 }
@@ -1212,6 +1363,10 @@ pub fn run() {
                 update: Mutex::new(None),
                 active: Mutex::new(None),
             });
+            #[cfg(windows)]{
+                app.manage(platform::AssistState::default());
+                platform::start_auto_keyboard(app.handle().clone());
+            }
             app.manage(crate::tv_desktop::TvState::new(dir.join("tv.dpapi")));
             crate::tv_desktop::start(app.handle());
             app.manage(crate::xbox_home::XboxHomeState::default());
@@ -1264,6 +1419,7 @@ pub fn run() {
         })
         .invoke_handler({
             let main_commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+            open_assist,
             crate::silo::open_silo,
             crate::hosted::open_romm,
             crate::silo::silo_continue_watching,
@@ -1321,7 +1477,12 @@ pub fn run() {
             check_update,
             install_update
         ];
+            #[cfg(windows)]
+            let overlay_commands:fn(tauri::ipc::Invoke<tauri::Wry>)->bool=tauri::generate_handler![assist_view,assist_action,audio_state,change_audio];
             move |invoke| {
+                #[cfg(windows)]
+                if invoke.message.webview_ref().label()=="assist" {return overlay_commands(invoke)}
+
                 if invoke.message.webview_ref().label() != "main" {
                     invoke.resolver.reject("Launcher commands require the main window.");
                     return true;

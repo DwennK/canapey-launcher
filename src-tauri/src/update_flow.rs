@@ -33,6 +33,7 @@ mod tests {
 
     fn session(untracked: bool, windows: bool) -> Session {
         Session {
+            window_mode: Default::default(),
             app_id: "app".into(),
             name: "Editor".into(),
             known: HashSet::new(),

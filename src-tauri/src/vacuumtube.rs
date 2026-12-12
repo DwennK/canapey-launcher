@@ -400,6 +400,7 @@ pub fn detect(known_paths: &[String]) -> Result<Option<crate::model::AppEntry>, 
             background: None,
             icon: None,
             source: "Windows app".into(),
+            window_mode: Default::default(),
         }))
 }
 

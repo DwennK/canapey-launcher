@@ -1422,6 +1422,7 @@ async function saveReplacement() {
 function edit(app: AppEntry) {
   editingCategory.value = config.value.settings.library.categories[app.id] ?? "auto";
   editing.value = JSON.parse(JSON.stringify(app));
+  if (editing.value) editing.value.windowMode ??= 'maximize';
   argumentsText.value = app.target.args.join("\n");
   void openPanel("edit");
 }
@@ -1799,6 +1800,7 @@ onUnmounted(() => {
       <nav :aria-label="t('Main navigation')">
         <button class="active" @click="focusTopApps">{{ t('Home') }}</button>
         <button @click="openAdd()">{{ t('Add apps') }}</button>
+        <button :aria-label="t('Canapey Assist')" @click="api.openAssist().catch(notify)">{{ t('Assist') }}</button>
       </nav>
       <div class="top-right">
         <button
@@ -2076,7 +2078,7 @@ onUnmounted(() => {
                   <Icon name="power" /><span>{{ t('Force close') }}</span>
                 </button>
               </template>
-              <p v-if="quickSession?.status === 'untracked'" class="note"> {{ t('Shared or unidentified window: switch to it with Alt + Tab.') }} </p>
+              <p v-if="quickSession?.status === 'untracked'" class="note"> {{ t('Choose the shared window in Canapey Assist.') }} </p>
               <button v-if="quickApp" class="action-group-start" @click="edit(quickApp)">
                 <Icon name="edit" /><span>{{ t('Edit') }}</span>
               </button>
@@ -2318,6 +2320,14 @@ onUnmounted(() => {
                       max="0.5"
                       step="0.05"
                       @change="persist" /></label>
+                  <label class="setting-row">
+                    <span>{{ t('Canapey Assist') }}<small>{{ t('Hold Xbox for 1.5 s in Xbox mode or LB + RB + Back for 1.2 s. Hold LB + RB + Start for 3 s to return Home. Requires XInput and an enabled Home shortcut.') }}</small></span>
+                    <input type="checkbox" role="switch" v-model="config.settings.assistShortcuts" @change="persist" />
+                  </label>
+                  <label class="setting-row">
+                    <span>{{ t('Automatic keyboard') }}<small>{{ t('Open the keyboard when a tracked app focuses a supported Windows text field.') }}</small></span>
+                    <input type="checkbox" role="switch" v-model="config.settings.autoKeyboard" @change="persist" />
+                  </label>
                   <button class="small-button" :aria-expanded="showControllerTest" @click="showControllerTest = !showControllerTest">{{ showControllerTest ? t('Hide controller test') : t('Test controller') }}</button>
                   <ControllerTester v-if="showControllerTest" :snapshot="controllerSnapshot" :controller-name="controller" :testing="controllerTesting" :native="native" :deadzone="config.settings.deadzone" @toggle="toggleControllerTest" @deadzone="setDeadzone" />
                   <button class="disclosure-button" :aria-expanded="controllerHelp" @click="controllerHelp = !controllerHelp">{{ t('Xbox / Steam Input troubleshooting') }}<Icon :name="controllerHelp ? 'up' : 'down'" :size="18" /></button>
@@ -2584,6 +2594,13 @@ onUnmounted(() => {
                       v-model="editing.target.workingDir"
                       spellcheck="false" /></label
                 ></template>
+                <label v-if="editing.target.kind !== 'uri'">{{ t('Window on launch') }}
+                  <select v-model="editing.windowMode">
+                    <option value="maximize">{{ t('Maximize') }}</option>
+                    <option value="tv">{{ t('Move to Canapey display and maximize') }}</option>
+                    <option value="preserve">{{ t('Keep app size and position') }}</option>
+                  </select>
+                </label>
                 <div class="edit-footer">
                   <button
                     v-if="config.apps.some((a) => a.id === editing?.id)"
@@ -2662,13 +2679,15 @@ onUnmounted(() => {
             ><p class="panel-intro">
               {{
                 panelSession.status === "untracked"
-                  ? t('This launch uses a shared or unidentified window. Switch to it with Alt + Tab.')
+                  ? t('This app shares a window. Select it in Canapey Assist.')
                   : t('Your app is still open.')
               }}
             </p>
             <div class="power-options">
-              <button
-                :disabled="panelSession.status === 'untracked'"
+              <button v-if="panelSession.status === 'untracked'" @click="api.openAssist().catch(notify)">
+                <Icon name="grid"/><span>{{ t('Canapey Assist') }}</span>
+              </button>
+              <button v-else
                 @click="resumeSession(panelSession.appId)"
               >
                 <Icon name="play" /><span>{{ t('Resume') }}</span></button

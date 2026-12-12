@@ -264,6 +264,8 @@ svg {
 .audio-trigger.is-muted .header-volume { color: #979ca6; }
 @media (max-width: 360px) {
   .launcher .topbar { gap: 4px; }
+  .launcher .topbar .audio-trigger { width: 44px; justify-content: center; }
+  .launcher .topbar .header-volume { display: none; }
   .top-right time { display: none; }
 }
 .hero {

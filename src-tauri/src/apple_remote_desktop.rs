@@ -322,6 +322,17 @@ fn action_sink(app: tauri::AppHandle) -> crate::apple_remote::ActionSink {
                 };
                 external.remove(&(event.connection, action));
             }
+            if authorized
+                && event.pressed
+                && matches!(
+                    event.action,
+                    "accept" | "up" | "down" | "left" | "right" | "back"
+                )
+                && crate::platform::foreground_webview(&app, "assist").is_some()
+            {
+                let _ = app.emit_to("assist", "input", event.action);
+                continue;
+            }
             let focused = authorized && launcher_is_foreground(&app);
             let silo = crate::platform::foreground_webview(&app, "silo");
             let result = match event.action {

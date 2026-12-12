@@ -4,5 +4,9 @@ import "./style.css";
 import "./settings.css";
 import { startupMark } from "./lib/startup";
 startupMark("entry");
-createApp(App).mount("#app");
+if ('__CANAPEY_ASSIST__' in window) {
+  document.documentElement.style.background = 'transparent';
+  document.body.style.background = 'transparent';
+  void import('./components/Assist.vue').then(({ default: Assist }) => createApp(Assist).mount('#app'));
+} else createApp(App).mount("#app");
 startupMark("mounted");

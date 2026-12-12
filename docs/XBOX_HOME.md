@@ -2,6 +2,8 @@
 
 New configurations use `xbox`: press Xbox, with held Start + Back as a fallback. Existing preferences remain unchanged. `startBack`, `shouldersStart` and `disabled` remain available. The configurable duration applies only to button combinations. Returning to Canapey leaves the current application open and does not guarantee that it pauses.
 
+With [Canapey Assist](ASSIST.md) enabled, a short Xbox press returns Home on release. Holding Xbox for 1.5 seconds opens the overlay once and consumes the release. LB + RB + Back opens Assist after 1.2 seconds. LB + RB + Start requests native recovery after 3 seconds. Controller testing and Disabled suppress the new shortcuts.
+
 ## Implementation
 
 - Foreground navigation uses gilrs / Windows Gaming Input.

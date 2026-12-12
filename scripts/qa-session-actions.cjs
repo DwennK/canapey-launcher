@@ -39,7 +39,8 @@ async function verify(browser, url, viewport) {
           if (cmd === 'list_monitors') return [];
           if (cmd === 'audio_state') return { outputs: [], defaultId: null, volume: null, muted: false };
           if (cmd === 'check_update') return new Promise(resolve => qa.checks.push(resolve));
-          qa.calls.push({ cmd, args });
+          // Match IPC serialization, including omitted optional launch parameters.
+          qa.calls.push({ cmd, args: JSON.parse(JSON.stringify(args)) });
           if (cmd === 'launch_app') return { ...session(args.id), status: 'running', canForce: false };
           return null;
         },

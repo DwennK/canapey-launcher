@@ -31,6 +31,16 @@ pub struct AppEntry {
     pub icon: Option<String>,
     #[serde(default)]
     pub source: String,
+    #[serde(default)]
+    pub window_mode: WindowMode,
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowMode {
+    #[default]
+    Maximize,
+    Tv,
+    Preserve,
 }
 fn home() -> String {
     "home".into()
@@ -89,6 +99,8 @@ pub struct Settings {
     pub background_brightness: f64,
     pub background_blur: f64,
     pub deadzone: f32,
+    pub assist_shortcuts: bool,
+    pub auto_keyboard: bool,
     pub return_shortcut: String,
     pub remote_bindings: Vec<crate::remote_shortcut::RemoteBinding>,
     pub apple_remote: crate::apple_remote::Settings,
@@ -114,6 +126,8 @@ impl Default for Settings {
             background_brightness: 1.0,
             background_blur: 0.0,
             deadzone: 0.24,
+            assist_shortcuts: true,
+            auto_keyboard: false,
             return_shortcut: "xbox".into(),
             remote_home: None,
             remote_bindings: vec![],
@@ -373,6 +387,7 @@ mod tests {
             background: None,
             icon: None,
             source: "test".into(),
+            window_mode: Default::default(),
         }
     }
     #[test]
@@ -384,6 +399,25 @@ mod tests {
         }
         config.settings.last_settings_tab = "unknown-page".into();
         assert!(config.validate().is_err());
+    }
+    #[test]
+    fn legacy_apps_maximize_and_assist_preferences_round_trip() {
+        let mut value = serde_json::to_value(entry(r"C:\App.exe", vec![])).unwrap();
+        value.as_object_mut().unwrap().remove("windowMode");
+        let mut app: AppEntry = serde_json::from_value(value.clone()).unwrap();
+        assert_eq!(app.window_mode, WindowMode::Maximize);
+        value["windowMode"] = "invalid".into();
+        assert!(serde_json::from_value::<AppEntry>(value).is_err());
+        let mut config = Config::default();
+        assert!(!config.settings.auto_keyboard);
+        assert!(config.settings.assist_shortcuts);
+        app.window_mode = WindowMode::Tv;
+        config.apps.push(app);
+        config.settings.auto_keyboard = true;
+        config.settings.assist_shortcuts = false;
+        let copy: Config = serde_json::from_value(serde_json::to_value(config).unwrap()).unwrap();
+        assert_eq!(copy.apps[0].window_mode, WindowMode::Tv);
+        assert!(copy.settings.auto_keyboard && !copy.settings.assist_shortcuts);
     }
     #[test]
     fn duplicate_paths_but_distinct_pwas() {

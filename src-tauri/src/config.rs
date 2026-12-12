@@ -299,6 +299,7 @@ mod tests {
                 background: None,
                 icon: None,
                 source: "Explicit web shortcut".into(),
+                window_mode: Default::default(),
             });
         }
         config.selected_id = Some("internet".into());

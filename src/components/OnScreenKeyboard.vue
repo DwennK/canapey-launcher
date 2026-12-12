@@ -15,13 +15,14 @@ const props = defineProps<{
   end: number;
   maxLength: number;
   multiline: boolean;
+  privateEntry?: boolean;
 }>();
 const emit = defineEmits<{
   done: [value: string, cursor: number];
   cancel: [];
 }>();
 const root = ref<HTMLElement>();
-const field = ref<HTMLTextAreaElement>();
+const field = ref<HTMLTextAreaElement | HTMLInputElement>();
 const draft = ref(props.value);
 const start = ref(props.start),
   end = ref(props.end);
@@ -29,13 +30,13 @@ const upper = ref(false),
   symbols = ref(false);
 const rows = computed(() =>
   symbols.value
-    ? ["1234567890", "@._-/:\\?!&", "()[]+*=,#%", "'\";<>|$€{}"]
+    ? ["1234567890", "@._-/:\\?!&", "()[]+*=,#%", "'\";<>|$€{}", ...(props.privateEntry ? ["éèàçùöäüßñ", "âêîôûëïœ~^"] : [])]
     : ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
 );
 function remember() {
   if (!field.value) return;
-  start.value = field.value.selectionStart;
-  end.value = field.value.selectionEnd;
+  start.value = field.value.selectionStart ?? 0;
+  end.value = field.value.selectionEnd ?? 0;
 }
 async function change(insertion: string | null) {
   const result =
@@ -90,6 +91,15 @@ function handle(action: Action) {
 }
 function keydown(event: KeyboardEvent) {
   if (event.isComposing) return;
+  if (props.privateEntry && event.key === 'Enter' && event.target === field.value && !draft.value) {
+    event.preventDefault();
+    return;
+  }
+  if (props.privateEntry && event.key === 'Backspace' && event.target !== field.value) {
+    event.preventDefault();
+    emit('cancel');
+    return;
+  }
   if (event.key === "Escape") {
     event.preventDefault();
     emit("cancel");
@@ -151,7 +161,10 @@ defineExpose({ handle });
           <h2>{{ label }}</h2>
         </div>
       </div>
-      <textarea
+      <input v-if="privateEntry" ref="field" v-model="draft" type="password"
+        :aria-label="label" :maxlength="maxLength" autocomplete="off" spellcheck="false"
+        @input="remember" @select="remember" @keyup="remember" @click="remember" />
+      <textarea v-else
         ref="field"
         v-model="draft"
         :aria-label="label"
@@ -188,9 +201,10 @@ defineExpose({ handle });
         <button @click="emit('cancel')">{{ t('Cancel') }}</button>
         <button class="keyboard-space" @click="change(' ')">{{ t('Space') }}</button>
         <button v-if="multiline" @click="change('\n')">{{ t('↵ New line') }}</button>
-        <button class="primary-button" @click="emit('done', draft, start)"> {{ t('Done') }} </button>
+        <button class="primary-button" :disabled="privateEntry && !draft" @click="emit('done', draft, start)"> {{ privateEntry ? t('Send text') : t('Done') }} </button>
       </div>
-      <p class="note"> {{ t('Arrows / stick: move · A / Cross: type · B / Circle: cancel') }} </p>
+      <p v-if="privateEntry" class="note">{{ t('Text stays hidden. Send inserts it into the selected field without pressing Enter.') }}</p>
+      <p v-else class="note"> {{ t('Arrows / stick: move · A / Cross: type · B / Circle: cancel') }} </p>
     </section>
   </div>
 </template>
@@ -206,7 +220,13 @@ defineExpose({ handle });
 }
 .keyboard-panel h2 {
   font-size: 25px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
+.keyboard-panel input,
 .keyboard-panel textarea {
   width: 100%;
   resize: vertical;

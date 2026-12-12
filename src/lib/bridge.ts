@@ -19,6 +19,7 @@ import {
   type RemoteBinding,
 } from "./types";
 export const native = isTauri();
+export const openAssist = () => native ? invoke<void>('open_assist', { keyboard: false }) : unavailable();
 const browserKey = "canapey-ui-preview-v1";
 // Only an explicit toggle writes this key. Other tabs can safely save older snapshots.
 const browserSoundKey = "canapey-ui-preview-navigation-sound";
@@ -205,7 +206,7 @@ export async function subscribe(handlers: {
     listen('romm-unavailable', handlers.rommUnavailable),
     listen('silo-unavailable', handlers.siloUnavailable),
     listen<{action: Action; connection: number}>("apple-input", e => handlers.appleInput(e.payload)),
-    listen<Action>("input", (e) => handlers.action(e.payload)),
+    listen<Action>("input", (e) => handlers.action(e.payload), { target: "main" }),
     listen<string>("update-status", (e) => handlers.updateStatus(e.payload)),
     listen<{binding: RemoteBinding; pressed: boolean; cancelled?: boolean}>("remote-action", e => handlers.remoteAction(e.payload)),
     listen<string | null>("controller", (e) => handlers.controller(e.payload)),
