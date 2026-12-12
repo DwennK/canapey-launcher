@@ -1344,6 +1344,7 @@ pub fn run() {
                 config.apps.len()
             );
             app.manage(crate::hosted::HostedWindows::default());
+            app.manage(crate::movie_room::desktop::Rooms::default());
             app.manage(State {
                 config: Mutex::new(config.clone()),
                 config_save: Mutex::new(()),
@@ -1423,6 +1424,10 @@ pub fn run() {
             crate::silo::open_silo,
             crate::hosted::open_romm,
             crate::silo::silo_continue_watching,
+            crate::silo::silo_movies,
+            crate::movie_room::desktop::start_movie_room,
+            crate::movie_room::desktop::movie_exchange,
+            crate::movie_room::desktop::stop_movie_room,
             crate::tv_desktop::tv_status,
             crate::tv_desktop::tv_discover,
             crate::tv_desktop::tv_inspect,

@@ -24,7 +24,7 @@
     return request(input, init);
   };
 
-  async function thumbnail(path, signal) {
+  async function thumbnail(path, signal, portrait = false) {
     if (!path) return '';
     try {
       const url = new URL(path, location.href);
@@ -36,8 +36,8 @@
       const bitmap = await createImageBitmap(await response.blob());
       try {
         const canvas = document.createElement('canvas');
-        canvas.width = 480;
-        canvas.height = 270;
+        canvas.width = portrait ? 360 : 480;
+        canvas.height = portrait ? 540 : 270;
         const scale = Math.max(canvas.width / bitmap.width, canvas.height / bitmap.height);
         const w = bitmap.width * scale, h = bitmap.height * scale;
         canvas.getContext('2d').drawImage(bitmap, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
@@ -46,17 +46,76 @@
     } catch { return ''; }
   }
 
-  window.canapeyContinueWatching = async function () {
+  function reader(timeout) {
     const active = session;
     const current = () => active && profile() === active.id &&
       active.epoch === localStorage.getItem('silo-profile-epoch') && localStorage.getItem('refresh_token');
     if (!current()) return null;
-    const signal = AbortSignal.timeout(6500);
+    const signal = AbortSignal.timeout(timeout);
     const read = async path => {
       const response = await request(path, { headers: active.headers, redirect: 'error', signal, cache: 'no-store' });
       if (!response.ok) throw Error('Silo row unavailable');
       return response.json();
     };
+    return { current, signal, read, id: active.id, epoch: active.epoch };
+  }
+
+  let catalogue;
+  window.canapeyMovies = async function (selection) {
+    const source = reader(18000);
+    if (!source) return null;
+    const { read, current, signal, id, epoch } = source;
+    if (!selection) {
+      const movies = new Map();
+      let cursor;
+      for (let page = 0; page < 10; page++) {
+        const params = new URLSearchParams({ type: 'movie', limit: '100', skip_total: 'true', sort: 'random' });
+        if (cursor) params.set('cursor', cursor);
+        const result = await read('/api/v2/catalog?' + params);
+        if (!current()) return null;
+        for (const item of result.items) {
+          if (item.type !== 'movie' || !item.title || !item.content_id || item.user_state?.not_interested) continue;
+          movies.set(item.content_id, {
+            id: item.content_id, title: item.title, year: item.year, minutes: item.runtime,
+            genres: item.genres, seen: !!item.user_state?.played,
+            rating: item.rating_imdb || item.rating_tmdb, saved: !!item.user_state?.in_watchlist,
+          });
+        }
+        cursor = result.page?.next_cursor;
+        if (!cursor || !result.page.has_more) break;
+      }
+      catalogue = { id, epoch, movies, token: crypto.getRandomValues(new Uint32Array(4)).join('-') };
+      return { token: catalogue.token, movies: [...movies.values()] };
+    }
+    const list = catalogue;
+    const valid = () => current() && list && list === catalogue && list.id === id &&
+      list.epoch === epoch && selection.token === list.token;
+    if (!valid()) return null;
+    const details = [];
+    for (let i = 0; i < selection.ids.length; i += 5) {
+      if (!valid()) return null;
+      details.push(...await Promise.all(selection.ids.slice(i, i + 5).map(async key => {
+        const movie = list.movies.get(key);
+        if (!movie) return null;
+        try {
+          const item = await read('/api/v2/catalog/items/' + encodeURIComponent(key) + '?poster_width=360');
+          if (item.type !== 'movie' || item.content_id !== key || !item.versions?.length) return null;
+          const trailer = item.videos?.find(v => v.kind === 'trailer' && v.site?.toLowerCase() === 'youtube');
+          return {
+            ...movie, minutes: item.runtime || movie.minutes, genres: item.genres ?? movie.genres,
+            seen: movie.seen || !!item.user_state?.played, overview: item.overview, cast: item.cast?.slice(0, 4).map(c => c.name),
+            trailer: trailer?.site_key, image: await thumbnail(item.poster_url || item.backdrop_url, signal, true),
+          };
+        } catch { return null; }
+      })));
+    }
+    return valid() ? details.filter(Boolean) : null;
+  };
+
+  window.canapeyContinueWatching = async function () {
+    const source = reader(6500);
+    if (!source) return null;
+    const { current, signal, read } = source;
     const layout = await read('/api/v2/home/layout');
     const section = layout.sections.find(row => row.section_type === 'continue_watching');
     if (!section || !current()) return [];

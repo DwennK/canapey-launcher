@@ -11,6 +11,18 @@ import { useYouTubeHistory } from './lib/youtube-history';
 import RemovalNotice from "./components/RemovalNotice.vue";
 import { appDescription } from './lib/app-identity';
 import { isVacuumTube, registerYouTube } from './lib/youtube';
+const MovieMatch = defineAsyncComponent(() => import('./movie/MovieMatch.vue'));
+const movieOpen = ref(false);
+const movieDialog = ref<InstanceType<typeof MovieMatch>>();
+const movieTrigger = ref<HTMLButtonElement>();
+function closeMovie() {
+  movieOpen.value = false;
+  void nextTick(() => movieTrigger.value?.focus());
+}
+function setupMovie() {
+  movieOpen.value = false;
+  void showServerSettings('silo');
+}
 const YouTubeSetup = defineAsyncComponent(() => import('./components/YouTubeSetup.vue'));
 const siloTile: Tile = { id: 'catalog-silo', name: 'Silo', theme: 'silo' };
 const rommTile: Tile = { id: 'catalog-romm', name: 'RomM', theme: 'launchbox' };
@@ -1040,6 +1052,10 @@ async function activate(tile = current.value, youtubeChecked = false) {
   });
 }
 function dispatch(action: Action) {
+  if (movieOpen.value) {
+    movieDialog.value?.handle(action);
+    return;
+  }
   if (remoteCapturing.value && action !== "home") return;
   if (choiceTarget.value && action !== 'home') {
     settingChoice.value?.handle(action === 'accept-down' ? 'accept' : action);
@@ -1799,6 +1815,7 @@ onUnmounted(() => {
       </div>
       <nav :aria-label="t('Main navigation')">
         <button class="active" @click="focusTopApps">{{ t('Home') }}</button>
+        <button ref="movieTrigger" @click="movieOpen = true">{{ t('Movie Match') }}</button>
         <button @click="openAdd()">{{ t('Add apps') }}</button>
         <button :aria-label="t('Canapey Assist')" @click="api.openAssist().catch(notify)">{{ t('Assist') }}</button>
       </nav>
@@ -1840,6 +1857,7 @@ onUnmounted(() => {
         </button>
       </div>
     </header>
+    <MovieMatch v-if="movieOpen" ref="movieDialog" :server="siloServer" @close="closeMovie" @setup="setupMovie" />
     <div ref="cardsRoot" class="home-scroll" :inert="!!panel || !!keyboardTarget || !!choiceTarget">
       <section
         class="hero"

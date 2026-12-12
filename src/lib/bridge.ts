@@ -161,7 +161,7 @@ export interface SiloCard {
   id: string; type: string; title: string; series: string; season: number | null; episode: number | null;
   percent: number; image: string;
 }
-export const openSilo = (server: string, card?: SiloCard): Promise<void> =>
+export const openSilo = (server: string, card?: Pick<SiloCard,'id'|'type'>): Promise<void> =>
   native ? invoke('open_silo', { server, contentId: card?.id, mediaType: card?.type }) : unavailable();
 
 export const openRomM = (server: string): Promise<void> =>

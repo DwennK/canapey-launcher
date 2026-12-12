@@ -1,14 +1,19 @@
 use super::*;
 
 // Await the Silo page's read without granting remote content access to launcher IPC.
-pub async fn continue_watching(
+pub async fn read_silo(
     window: &tauri::WebviewWindow,
     url: &Url,
+    movies: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
     use ::windows::core::{w, HSTRING};
     let origin = serde_json::to_string(&url.origin().ascii_serialization()).unwrap();
+    let call = match movies {
+        Some(value) => format!("window.canapeyMovies?.({value})"),
+        None => "window.canapeyContinueWatching?.()".into(),
+    };
     let params = serde_json::json!({
-        "expression": format!("location.origin === {origin} ? (window.canapeyContinueWatching?.() ?? null) : null"),
+        "expression": format!("location.origin === {origin} ? ({call} ?? null) : null"),
         "awaitPromise": true, "returnByValue": true
     });
     let (send, mut receive) = tokio::sync::mpsc::unbounded_channel();
@@ -33,7 +38,7 @@ pub async fn continue_watching(
             }
         })
         .map_err(|e| e.to_string())?;
-    let json = tokio::time::timeout(std::time::Duration::from_secs(9), receive.recv())
+    let json = tokio::time::timeout(std::time::Duration::from_secs(21), receive.recv())
         .await
         .map_err(|_| "Silo read timed out.")?
         .ok_or("Silo window closed.")??;

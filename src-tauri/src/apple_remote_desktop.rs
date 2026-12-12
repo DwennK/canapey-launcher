@@ -7,7 +7,7 @@ use std::sync::{
 use tauri::{Emitter, Manager};
 use tokio::sync::watch;
 #[cfg(windows)]
-mod windows;
+pub(crate) mod windows;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Network {

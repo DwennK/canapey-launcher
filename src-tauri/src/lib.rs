@@ -9,6 +9,7 @@ pub mod home_shortcut;
 mod hosted;
 pub mod input;
 pub mod model;
+pub mod movie_room;
 #[cfg(feature = "desktop")]
 mod platform;
 #[cfg(feature = "desktop")]
