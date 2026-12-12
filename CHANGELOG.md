@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 — 2026-12-12
+
+- Start **Movie Match** from Home. Two to eight people can scan a QR code on a trusted private network, set preferences on their phones and choose from up to 15 movies in the active Silo library. Play the winning film on the TV or save other shared picks for later.
+- Choose **Classic** for a final vote, **Quick Match** for the first unanimous pick or **Tournament** for head-to-head voting. The same browser tab can reconnect after a phone locks.
+- Open **Canapey Assist** to switch windows, change audio output and type into a focused field with the on-screen keyboard. In Xbox mode, tap Xbox to return Home on release or hold for 1.5 seconds to open Assist. With shortcuts enabled, hold LB + RB + Back for 1.2 seconds for Assist or LB + RB + Start for 3 seconds to return Home.
+- Set **Edit → Window on launch** per app to maximize, move to the Canapey display or keep the current size and position. Resume prioritizes active dialogs. Automatic keyboard detection is optional and off by default.
+
 ## 0.13.0 — 2026-12-09
 
 - Connect YouTube in **Settings → Services** to see up to five unfinished videos from your account on Home. Canapey refreshes the row at startup and while Home is open, even with VacuumTube closed. Select a video to resume in VacuumTube using the same YouTube channel.
