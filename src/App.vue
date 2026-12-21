@@ -723,6 +723,10 @@ async function openQuickApp() {
   await closePanel();
   await activate(tile);
 }
+function toggleFavorite(app: AppEntry) {
+  app.favorite = !app.favorite;
+  void persist();
+}
 function removeQuick() {
   if (!quickApp.value) return;
   editing.value = JSON.parse(JSON.stringify(quickApp.value));
@@ -1882,6 +1886,7 @@ onUnmounted(() => {
               :name="tile.name"
               :theme="tile.theme"
               :special="tile.special"
+              :favorite="tile.entry?.favorite"
               :web="tile.entry?.target.kind === 'uri'"
               :suggestion="tile.suggestion"
               :suggestion-label="tile.catalog ? (youtubeDetected ? t('Available') : t('Install')) : undefined"
@@ -2097,6 +2102,9 @@ onUnmounted(() => {
                 </button>
               </template>
               <p v-if="quickSession?.status === 'untracked'" class="note"> {{ t('Choose the shared window in Canapey Assist.') }} </p>
+              <button v-if="quickApp" class="favorite" :aria-pressed="!!quickApp.favorite" @click="toggleFavorite(quickApp)">
+                <Icon name="heart" /><span>{{ t(quickApp.favorite ? 'Remove from favorites' : 'Add to favorites') }}</span>
+              </button>
               <button v-if="quickApp" class="action-group-start" @click="edit(quickApp)">
                 <Icon name="edit" /><span>{{ t('Edit') }}</span>
               </button>

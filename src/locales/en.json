@@ -981,5 +981,8 @@
   "Runtime unknown": "Runtime unknown",
   "Swipe right for yes, left for no, down for maybe or up for your one super like.": "Swipe right for yes, left for no, down for maybe or up for your one super like.",
   "Room ended": "Room ended",
-  "You can close this tab.": "You can close this tab."
+  "You can close this tab.": "You can close this tab.",
+  "Favorite": "Favorite",
+  "Add to favorites": "Add to favorites",
+  "Remove from favorites": "Remove from favorites"
 }

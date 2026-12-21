@@ -18,6 +18,7 @@ const props = defineProps<{
   suggestion?: boolean;
   suggestionLabel?: string;
   running?: boolean;
+  favorite?: boolean;
   web?: boolean;
   hasOptions?: boolean;
   holding?: boolean;
@@ -112,7 +113,7 @@ onUnmounted(() => {
   <button
     class="app-card"
     :class="[theme, { selected, special: !!special }]"
-    :aria-label="`${name}${suggestion ? ` — ${suggestionLabel ?? t('add')}` : ''}${running ? t('— running') : ''}`"
+    :aria-label="`${name}${suggestion ? ` — ${suggestionLabel ?? t('add')}` : ''}${favorite ? ' — ' + t('Favorite') : ''}${running ? t('— running') : ''}`"
     :aria-pressed="selected"
     :tabindex="selected ? 0 : -1"
     :aria-haspopup="hasOptions ? 'dialog' : undefined"
@@ -164,6 +165,7 @@ onUnmounted(() => {
       <span v-else class="card-wordmark">
         <Icon v-if="name === 'Internet'" name="globe" class="brand-icon" /><span>{{ name }}</span>
       </span>
+      <span v-if="favorite" class="card-favorite"><Icon name="heart" :size="15" /></span>
       <span v-if="web" class="web-label"
         ><Icon name="globe" :size="10" />WEB</span
       >

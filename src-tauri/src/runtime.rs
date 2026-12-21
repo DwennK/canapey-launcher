@@ -476,6 +476,7 @@ async fn pick_application(app: tauri::AppHandle) -> Result<Option<AppEntry>, Str
         background: None,
         icon: None,
         source: "Ajout manuel".into(),
+        favorite: false,
         window_mode: Default::default(),
     }))
 }

@@ -299,6 +299,7 @@ mod tests {
                 background: None,
                 icon: None,
                 source: "Explicit web shortcut".into(),
+                favorite: false,
                 window_mode: Default::default(),
             });
         }

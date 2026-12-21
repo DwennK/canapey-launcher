@@ -24,6 +24,7 @@ export interface AppEntry {
   background: string | null;
   icon: string | null;
   source: string;
+  favorite?: boolean;
   windowMode?: "maximize" | "tv" | "preserve";
 }
 export interface Settings {

@@ -517,6 +517,7 @@ pub fn scan(cache: &Path, single: Option<&Path>) -> Result<Vec<AppEntry>, String
                     background: None,
                     icon: f.icon,
                     source: f.source,
+                    favorite: false,
                     window_mode: Default::default(),
                 }
             })

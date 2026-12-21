@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{ name: string; size?: number }>();
 const paths: Record<string, string> = {
+  heart: "M12 21 3.8 13C-1.9 7 6.2.5 11 5.4l1 1.1 1-1.1C17.8.5 25.9 7 20.2 13Z",
   home: "m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9",
   ambiance: "M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
   more: "M5 12h.1M12 12h.1M19 12h.1",

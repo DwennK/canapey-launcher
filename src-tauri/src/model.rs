@@ -32,6 +32,8 @@ pub struct AppEntry {
     #[serde(default)]
     pub source: String,
     #[serde(default)]
+    pub favorite: bool,
+    #[serde(default)]
     pub window_mode: WindowMode,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
@@ -387,8 +389,21 @@ mod tests {
             background: None,
             icon: None,
             source: "test".into(),
+            favorite: false,
             window_mode: Default::default(),
         }
+    }
+    #[test]
+    fn existing_apps_default_to_unmarked_and_keep_their_own_favorite_flag() {
+        let mut old = serde_json::to_value(entry("app.exe", vec![])).unwrap();
+        old.as_object_mut().unwrap().remove("favorite");
+        let mut app: AppEntry = serde_json::from_value(old).unwrap();
+        assert!(!app.favorite);
+        app.favorite = true;
+        let saved = serde_json::to_string(&app).unwrap();
+        let restored: AppEntry = serde_json::from_str(&saved).unwrap();
+        assert!(restored.favorite);
+        assert_eq!(restored.id, app.id);
     }
     #[test]
     fn separate_appearance_pages_are_valid_saved_preferences() {

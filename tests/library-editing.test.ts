@@ -32,6 +32,13 @@ describe('reversible library removal', () => {
     expect(restored.selectedId).toBe('b');
     expect(config.apps.map(app => app.id)).toEqual(['a', 'c', 'd']);
   });
+  it('keeps a favorite on its own card through removal and undo without reordering', () => {
+    const config = fixture();
+    config.apps[1]!.favorite = true;
+    const result = removeLibraryApp(config, 'b')!;
+    expect(result.config.apps.some(app => app.favorite)).toBe(false);
+    expect(restoreLibraryApp(result.config, result.removed).apps).toEqual(config.apps);
+  });
   it('handles the last card and an unknown removal', () => {
     const config = fixture(); config.apps = [app('b')];
     const result = removeLibraryApp(config, 'b')!;

@@ -398,6 +398,23 @@ svg {
   z-index: -2;
   border-radius: 12px;
 }
+.card-favorite {
+  position: absolute;
+  bottom: 7%;
+  left: 4%;
+  display: grid;
+  place-items: center;
+  width: clamp(22px, 12cqw, 32px);
+  aspect-ratio: 1;
+  background: #140d14ac;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+.card-favorite svg,
+.favorite[aria-pressed="true"] svg {
+  color: #ff6280;
+  fill: currentColor;
+}
 .card-shade {
   position: absolute;
   inset: 0;
