@@ -1,10 +1,10 @@
 # iPhone / Apple TV Remote
 
-Status as of **November 23, 2026**: experimental Rust receiver introduced in v0.5.0, disabled by default and Windows-only. Automated pyatv interoperability passed; **discovery and operation with a real iPhone on Windows remain unverified**. See [v0.5.0](https://github.com/DwennK/canapey-launcher/releases/tag/v0.5.0) for distributed assets and delivery results.
+Status as of **December 21, 2026**: experimental Rust receiver introduced in v0.5.0, disabled by default and Windows-only. Automated pyatv interoperability passed; **discovery and operation with a real iPhone on Windows remain unverified**. See [v0.5.0](https://github.com/DwennK/canapey-launcher/releases/tag/v0.5.0) for distributed assets and delivery results.
 
 ## Usage
 
-Open **Settings → Controls → iPhone**, enable the service, then choose **Pair an iPhone**. Open Apple TV Remote in iPhone Control Center, select the PC and enter Canapey's displayed PIN. Both devices must share a private local network. No Python, helper program or additional iOS software is distributed. Canapey must remain open.
+Open **Settings → iPhone**, enable the service, then choose **Pair an iPhone**. Open Apple TV Remote in iPhone Control Center, select the PC and enter Canapey's displayed PIN. Both devices must share a private local network. No Python, helper program or additional iOS software is distributed. Canapey must remain open.
 
 The initial name is `Canapey — <COMPUTERNAME>`. **Name and network** changes it and selects a network adapter; Automatic chooses an available private IPv4 interface. Adapter identity survives DHCP changes.
 
@@ -23,8 +23,8 @@ The initial name is `Canapey — <COMPUTERNAME>`. **Name and network** changes i
 
 | Source | Latest reviewed reference | Ported / used reference |
 | --- | --- | --- |
-| [windows-apple-remote](https://github.com/aryakvn/windows-apple-remote) | [`c8a494dcb656c79248fd24d60a814b35aa051e54`](https://github.com/aryakvn/windows-apple-remote/tree/c8a494dcb656c79248fd24d60a814b35aa051e54), release 0.2.0; HEAD rechecked December 12, 2026 | Companion subset of this commit, adapted to Rust for v0.5.0; not a complete port |
-| [pyatv](https://github.com/postlund/pyatv) | [`b277a4c8222ecdcbaab8a24e3e713ca44765adb4`](https://github.com/postlund/pyatv/tree/b277a4c8222ecdcbaab8a24e3e713ca44765adb4), HEAD rechecked December 12, 2026; compared with `v0.18.0` for Companion, HAP/SRP, OPACK and ChaCha20 | Interoperability oracle `pyatv==0.18.0`; adapted cryptographic/serialization conventions and library search text input. The XID rule is ported separately from PR #2957 at `39cf318`. |
+| [windows-apple-remote](https://github.com/aryakvn/windows-apple-remote) | [`c8a494dcb656c79248fd24d60a814b35aa051e54`](https://github.com/aryakvn/windows-apple-remote/tree/c8a494dcb656c79248fd24d60a814b35aa051e54), release 0.2.0; HEAD rechecked December 21, 2026 | Companion subset of this commit, adapted to Rust for v0.5.0; not a complete port |
+| [pyatv](https://github.com/postlund/pyatv) | [`b277a4c8222ecdcbaab8a24e3e713ca44765adb4`](https://github.com/postlund/pyatv/tree/b277a4c8222ecdcbaab8a24e3e713ca44765adb4), HEAD rechecked December 21, 2026; compared with `v0.18.0` for Companion, HAP/SRP, OPACK and ChaCha20 | Interoperability oracle `pyatv==0.18.0`; adapted cryptographic/serialization conventions and library search text input. The XID rule is ported separately from PR #2957 at `39cf318`. |
 | [Companion documentation](https://pyatv.dev/documentation/protocols/#companion-link) | Read October 19, 2026 | Protocol description, not an Apple compatibility guarantee |
 
 Full MIT licenses and copyrights are retained in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md), also bundled as an application resource. The reference Python code is not shipped.
@@ -91,6 +91,7 @@ The implementation chat's recorded Codex monitor runs **Mondays at 09:00 Europe/
 | December 8, 2026, v0.12.1 | windows-apple-remote `c8a494d` (v0.2.0), pyatv `b277a4c`, #2957 at `39cf318`, #2947 at `a405c5d` | Same upstream revisions as the v0.12.0 review above. The local receiver defaults omitted touch dimensions independently and rejects invalid supplied values. Rust tests cover both cases, and the pyatv oracle exercises reconnection with zero or one supplied dimension. The ported upstream revisions are unchanged. |
 | December 9, 2026, v0.13.0 | windows-apple-remote `c8a494d`, pyatv `b277a4c`, #2957 at `39cf318`, #2947 at `a405c5d` | Both upstream heads and reviewed PR revisions match v0.12.1. The Windows upstream has no open issues. The pyatv comparison with v0.18.0 changes only CHANGES.md and pyatv/const.py. No new receiver patch to port. The Windows and Companion suites remain release checks. |
 | December 12, 2026, v0.14.0 | windows-apple-remote `c8a494d` (v0.2.0), pyatv `b277a4c`, #2957 at `39cf318`, #2947 at `a405c5d` | Both heads and reviewed PR revisions are unchanged. No open Windows upstream issues. The pyatv diff from v0.18.0 still touches only CHANGES.md and pyatv/const.py. No new Companion changes to port. Integrated revisions remain unchanged. Assist routes authorized navigation to its own overlay. Release checks cover Windows tests and the pinned Companion oracle. Hardware validation remains open. |
+| December 21, 2026, v0.15.0 | windows-apple-remote `c8a494d` (v0.2.0), pyatv `b277a4c`, [#2957](https://github.com/postlund/pyatv/pull/2957) at `39cf318`, [#2947](https://github.com/postlund/pyatv/pull/2947) at `a405c5d` | Both heads and PRs are unchanged. The Windows upstream has no open issues. Only CHANGES.md and pyatv/const.py differ from pyatv v0.18.0. [#2837](https://github.com/postlund/pyatv/issues/2837) and [#2929](https://github.com/postlund/pyatv/issues/2929) concern client pairing and discovery. Neither supplies a receiver fix. No new port. The integrated revisions and pinned Companion oracle stay unchanged. Chrome tests cover the new Control Center shortcut and pairing with simulated IPC. Windows tests and the Companion oracle remain release checks. |
 
 ## Architecture and protection limits
 

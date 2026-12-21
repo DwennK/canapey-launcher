@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0 — 2026-12-21
+
+- Browse the twelve Settings pages in a new Classic sidebar with color-coded icons. Preview the five ambiences, adjust brightness and blur, pick a focus color and choose your preferred display.
+- Open **Control Center** from the audio button beside the clock. Adjust volume, mute, switch outputs or jump to controller and iPhone settings, Assist and Power. The Home navigation bar stays in the same place with the same controls.
+- Hold OK on an app card, right-click or press Shift+F10 to see its actions beside the artwork. Mark favorites with a heart while keeping the order of your cards.
+- Follow the selection more easily across Home, app editing, the on-screen keyboard and confirmation dialogs. Back collapses the output list and returns focus to the control you used.
+
 ## 0.14.0 — 2026-12-12
 
 - Start **Movie Match** from Home. Two to eight people can scan a QR code on a trusted private network, set preferences on their phones and choose from up to 15 movies in the active Silo library. Play the winning film on the TV or save other shared picks for later.

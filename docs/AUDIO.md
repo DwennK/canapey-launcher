@@ -1,9 +1,10 @@
-# Quick controls
+# Control Center
 
-The audio button beside the clock opens Windows master volume, mute and connected output selection. The clock is informational. Sleep is now in the Power menu; the October 16 validation below predates that move.
+Open **Quick controls** beside the clock to reach **Control Center**. The upper shortcuts lead to controller and iPhone settings. Assist, Settings and Power are below the audio controls.
 
-- Up/down navigates controls. Left/right changes selected volume by two points without an extra editing mode.
-- A / Cross or Enter activates. B / Circle or Escape closes and restores focus. Power confirmations start on Cancel.
+- Up/down moves between rows. On the volume slider, Left/right changes volume by two points. A / Cross or Enter toggles mute.
+- Open **Audio output** to focus the current device. Selecting an output collapses the list. B / Circle or Escape collapses it without changing devices, then closes the panel on the next press.
+- Sleep is in Power. Confirmations start on Cancel.
 - Volume/outputs refresh every two seconds while visible and foreground, and when opening the panel, reflecting external changes and disconnections.
 - Audio writes are serialized and rapid slider changes coalesced. Commands retain their output ID; Windows rejects volume/mute changes if it is no longer the default output.
 - Browser preview reports Windows controls as unavailable and does not invent devices.

@@ -15,12 +15,12 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows_11-x64-28435B?style=flat-square" alt="Windows 11 x64">
-  <a href="https://github.com/DwennK/canapey-launcher/releases"><img src="https://img.shields.io/badge/0.14.0-experimental-78664E?style=flat-square" alt="Version 0.14.0 — experimental"></a>
+  <a href="https://github.com/DwennK/canapey-launcher/releases"><img src="https://img.shields.io/badge/0.15.0-experimental-78664E?style=flat-square" alt="Version 0.15.0 — experimental"></a>
   <img src="https://img.shields.io/badge/Tauri_2-Rust_%2B_Vue_3-344C44?style=flat-square" alt="Built with Tauri 2, Rust and Vue 3">
 </p>
 
 <p align="center">
-  <a href="https://github.com/DwennK/canapey-launcher/releases/tag/v0.14.0"><strong>Windows downloads</strong></a> ·
+  <a href="https://github.com/DwennK/canapey-launcher/releases/tag/v0.15.0"><strong>Windows downloads</strong></a> ·
   <a href="#quick-start">Build from source</a> ·
   <a href="CHANGELOG.md">Release notes</a> ·
   <a href="https://github.com/DwennK/canapey-launcher/issues">Report an issue</a>
@@ -58,8 +58,8 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/images/settings.png" alt="Canapey full-screen settings with five categories and a clearly highlighted Controls selection" width="100%">
-      <p><strong>Settle into your own setup.</strong><br><sub>Five settings sections bring display, apps, devices, system and help together.</sub></p>
+      <img src="docs/images/settings.png" alt="Ambience settings with five room previews, selector colors and background controls" width="100%">
+      <p><strong>Settle into your own setup.</strong><br><sub>Choose an ambience, adjust the light and blur, and pick a focus color.</sub></p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/remote-setup.png" alt="The first step of Canapey’s ten-button remote setup guide, assigning Home to return to Canapey" width="100%">
@@ -68,7 +68,7 @@
   </tr>
 </table>
 
-<sub>Development browser UI captures at 1440 × 1000. The English interface uses a sample library of web shortcuts; these are not detected Windows installations. The YouTube card marked “Install” opens the installation flow. Native Windows actions are unavailable in browser preview. The redesigned Settings interface ships in v0.8.0. Captures can be reproduced with <code>scripts/capture-readme.js</code>.</sub>
+<sub>Development browser UI captures at 1440 × 1000. The English interface shows sample web shortcuts. The YouTube card marked “Install” opens the installation flow. Native Windows actions are unavailable in browser preview. Captures can be reproduced with <code>scripts/capture-readme.js</code>.</sub>
 
 ## Why Canapey
 
@@ -93,7 +93,7 @@ The current source uses English throughout. First-launch system-language detecti
 | **App discovery** | On-demand import from Start menus, desktops, App Paths and Windows packaged-app identities; no whole-drive scan |
 | **Shortcuts** | Executables, Windows shortcuts and supported URIs; add websites with a URL, name and optional image, opening in the default browser |
 | **[Canapey Assist](docs/ASSIST.md)** | Switch windows, change audio output or type with the on-screen keyboard. Open Assist on Home or hold LB + RB + Back for 1.2 seconds with controller shortcuts enabled. |
-| **Quick controls** | Header audio button, Windows master volume/mute, default output selection; controller-accessible side panel |
+| **Control Center** | Open Quick controls by the clock to change volume or audio output, set up a controller or iPhone and reach Assist, Settings and Power. |
 | **iPhone remote** | Experimental Apple TV Remote receiver in Rust: PIN pairing, navigation, Home and media controls; disabled by default, private IPv4 networks only |
 | **Controllers** | D-pad and left-stick navigation, Xbox/PlayStation button labels, configurable deadzone and a global return shortcut |
 | **App sessions** | Launch, resume and request a normal close for identifiable apps; return when their last tracked window closes |
@@ -106,7 +106,7 @@ The current source uses English throughout. First-launch system-language detecti
 
 ## Downloads
 
-**Current project version: 0.14.0.** Download the Windows installer from [the v0.14.0 prerelease](https://github.com/DwennK/canapey-launcher/releases/tag/v0.14.0), alongside its release notes and `SHA256SUMS.txt`.
+**Current project version: 0.15.0.** Download the Windows installer from [the v0.15.0 prerelease](https://github.com/DwennK/canapey-launcher/releases/tag/v0.15.0), alongside its release notes and `SHA256SUMS.txt`.
 
 | Platform | Distribution | Status |
 | --- | --- | --- |
@@ -165,7 +165,7 @@ Home shows six cards in the first row. Scroll down for the remaining cards under
 
 **Locate application** repairs a missing executable or Windows shortcut. Choose a matching installed app or browse for its file, then confirm **Use this location**. **Find a setting** filters the sidebar by page or task, including HDMI, volume and pairing. Press Ctrl+F to search.
 
-Settings opens on the last-used page. The sidebar offers direct access to all eleven pages, grouped under **Preferences**, **Devices** and **System**. On smaller screens, the list and page appear one at a time. Use up/down to browse, then OK or right to open a page. Back returns to its sidebar entry before closing Settings. In **Display**, select the screen preview to change the preferred display. Sliders adjust with left/right, and OK opens a large option list. Choose one of eight selector colors under **Settings → Ambience**. The accent applies throughout Canapey and is saved automatically.
+Settings opens on the last-used page. The sidebar offers direct access to all twelve pages, grouped under **Preferences**, **Devices** and **System**. On smaller screens, the list and page appear one at a time. Use up/down to browse, then OK or right to open a page. Back returns to its sidebar entry before closing Settings. In **Display**, select the screen preview to change the preferred display. Sliders adjust with left/right, and OK opens a large option list. Choose one of eight selector colors under **Settings → Ambience**. The accent applies throughout Canapey and is saved automatically.
 
 ### Skip 1s / Flirc remote
 
@@ -177,9 +177,13 @@ For Silo, leave **Enable throughout Windows** on for the remote buttons you want
 
 A conflicting shortcut or failed save preserves previous bindings. Capture stops with **Cancel listening**, loss of focus, leaving the page, or after 15 seconds; Esc itself can be learned. Browser preview demonstrates association but cannot register Windows shortcuts. Real Skip 1s / Flirc behavior, media control and foreground focus still need testing on Windows. See [remote setup and validation](docs/REMOTE.md).
 
-The **Quick controls** button sits immediately to the left of the clock. In its side panel, Up/Down moves through controls, Left/Right adjusts the focused volume slider by 2 percentage points, A / Cross or Enter selects an output or toggles mute, and B / Circle or Esc closes the panel. Sleep is available in the Power menu, requires confirmation and initially focuses Cancel. Audio reflects the Windows default playback device; output selection changes the console, multimedia and communications defaults. Apps pinned to another output may retain their own routing. See [audio implementation and validation](docs/AUDIO.md) for platform limits and the hardware checklist.
+### Control Center and card actions
 
-On added app cards, a short Enter / A / Cross press activates on release. A running tracked app resumes directly, including on click; starting, closing and untracked sessions retain their session panel. A long press shows progress and opens card actions without launching or resuming on release. Right-click or touch-and-hold also opens the menu; touch scrolling cancels the gesture. Edit, move and remove cards here, or resume and close tracked sessions. Back / Esc dismisses the menu and restores the selected card. On the Silo card, hold OK and choose **Move on Home** to change its position in the carousel. A short press opens Silo.
+The **Quick controls** button next to the clock opens **Control Center**. On the volume slider, Left/Right changes the volume by two points and A / Cross or Enter toggles mute. Select **Audio output** to expand the device list. Choose a device or use B / Circle or Esc to collapse the list. Back again closes the panel. Open controller or iPhone settings directly from the top row. Assist, Settings and Power are at the bottom.
+
+Sleep is available in the Power menu, requires confirmation and initially focuses Cancel. Audio reflects the Windows default playback device; output selection changes the console, multimedia and communications defaults. Apps pinned to another output may retain their own routing. See [audio implementation and validation](docs/AUDIO.md) for platform limits and the hardware checklist.
+
+On added app cards, a short Enter / A / Cross press activates on release. A running tracked app resumes directly, including on click; starting, closing and untracked sessions retain their session panel. A long press shows progress and opens card actions without launching or resuming on release. Right-click, hold a finger on a card or press Shift+F10 to open the same menu. Scrolling cancels the gesture. Use **Add to favorites** to mark a card with a heart while keeping its position on Home. You can also edit, move or remove a card and resume or close a tracked session. Back / Esc dismisses the menu and restores the selected card. On the Silo card, hold OK and choose **Move on Home** to change its position in the carousel. A short press opens Silo.
 
 New configurations default to **Xbox button + Start/Back fallback**. Existing saved choices are preserved. You can also choose **Start + Back**, **LB + RB + Start** (L1 + R1 + Options on PlayStation), or disable the shortcut. Hold duration applies to combinations; the Xbox button needs one press. Other controller input is ignored while Canapey is in the background. Release the shortcut before resuming navigation.
 
@@ -201,7 +205,7 @@ In **Settings → Controllers → Test controller**, choose **Start test** to vi
 
 ## Quick start
 
-For native development: **Windows 11 x64**, Node.js **24 LTS** (or a supported version from `package.json`, including 22.12+ on the 22.x line), pnpm **12.23.0**, Rust **1.92+**, Visual Studio Build Tools with **Desktop development with C++**, the Windows SDK and WebView2.
+For native development: **Windows 11 x64**, Node.js **24 LTS** (or a supported version from `package.json`, including 22.12+ on the 22.x line), pnpm **12.26.0**, Rust **1.92+**, Visual Studio Build Tools with **Desktop development with C++**, the Windows SDK and WebView2.
 
 ```sh
 git clone https://github.com/DwennK/canapey-launcher.git

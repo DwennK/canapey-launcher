@@ -42,10 +42,11 @@ async (page) => {
   await capture('docs/images/ambience.png');
   await page.getByRole('button',{name:"Settings",exact:true}).click();
   await page.getByRole('heading',{name:"Settings",exact:true}).waitFor();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
+  await page.getByRole('button',{name:"Ambience",exact:true}).click();
+  await page.locator('[data-settings-page="ambience"]:focus-within').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-settings-route="ambience"]:focus').waitFor();
   await capture('docs/images/settings.png');
-  await page.getByRole('button',{name:"Controls",exact:true}).click();
   await page.getByRole('button',{name:"Remote",exact:true}).click();
   await page.getByRole('button',{name:"Set up essential buttons",exact:true}).click();
   await page.getByRole('button',{name:"Learn key",exact:true}).waitFor();
