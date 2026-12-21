@@ -2,7 +2,7 @@ use super::{
     auth::{Auth, Cipher},
     codec::{self, dict, Value},
     session::{self, Session},
-    Error, Hub, Result,
+    AttemptState, Error, Hub, Result,
 };
 use mdns_sd::{IfKind, ServiceDaemon, ServiceInfo};
 use std::{
@@ -22,6 +22,29 @@ use tokio::{
 static CONNECTION: AtomicU64 = AtomicU64::new(1);
 const NO_OP: u8 = 1;
 const SERVICE: &str = "_companion-link._tcp.local.";
+
+// Keep cached discovery records useful across restarts. Derive the preferred
+// dynamic port from the public receiver ID without changing stored pairings.
+async fn listen(ip: IpAddr, receiver: &str) -> Result<TcpListener> {
+    let id = uuid::Uuid::parse_str(receiver).map_err(|_| Error::Storage)?;
+    for bytes in id.as_bytes().rchunks_exact(2).take(4) {
+        let port = 0xc000 | u16::from_be_bytes([bytes[0], bytes[1]]);
+        match TcpListener::bind((ip, port)).await {
+            Ok(listener) => return Ok(listener),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::AddrInUse | std::io::ErrorKind::PermissionDenied
+                ) =>
+            {
+                continue
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(TcpListener::bind((ip, 0)).await?)
+}
+
 pub struct Server {
     pub address: SocketAddr,
     stop: watch::Sender<bool>,
@@ -32,7 +55,7 @@ pub struct Server {
 impl Server {
     /// `advertise=false` is reserved for loopback interoperability tests.
     pub async fn bind(ip: IpAddr, name: String, hub: Arc<Hub>, advertise: bool) -> Result<Self> {
-        let listener = TcpListener::bind((ip, 0)).await?;
+        let listener = listen(ip, &hub.identity().id).await?;
         let address = listener.local_addr()?;
         let mut monitor = None;
         let mdns = if advertise {
@@ -65,6 +88,7 @@ impl Server {
         } else {
             None
         };
+        hub.inner.lock().unwrap().last_attempt = None;
         let (stop, mut stopping) = watch::channel(false);
         let task = tokio::spawn(async move {
             let permits = Arc::new(Semaphore::new(4));
@@ -74,9 +98,21 @@ impl Server {
                     _=stopping.changed()=>break,
                     result=listener.accept()=>{
                         let Ok((stream,_))=result else{break};
-                        let Ok(permit)=permits.clone().try_acquire_owned()else{continue};
-                        let hub=hub.clone();let name=name.clone();let stop=stopping.clone();
-                        connections.spawn(async move{let _permit=permit;let _=connection(stream,hub,name,stop).await;});
+                        let id = CONNECTION.fetch_add(1, Ordering::Relaxed);
+                        let Ok(permit) = permits.clone().try_acquire_owned() else {
+                            hub.record_attempt(id, AttemptState::Busy);
+                            continue;
+                        };
+                        hub.record_attempt(id, AttemptState::Contact);
+                        let hub = hub.clone();
+                        let name = name.clone();
+                        let stop = stopping.clone();
+                        connections.spawn(async move {
+                            let _permit = permit;
+                            if let Err(error) = connection(stream, hub.clone(), name, stop, id).await {
+                                hub.finish_attempt(id, error);
+                            }
+                        });
                     },
                     Some(_)=connections.join_next(),if !connections.is_empty()=>{}
                 }
@@ -136,8 +172,8 @@ async fn connection(
     hub: Arc<Hub>,
     name: String,
     mut stop: watch::Receiver<bool>,
+    id: u64,
 ) -> Result<()> {
-    let id = CONNECTION.fetch_add(1, Ordering::Relaxed);
     let _guard = Connected {
         hub: hub.clone(),
         id,
@@ -226,7 +262,12 @@ async fn connection(
         let message = codec::decode(&bytes)?;
         if matches!(frame, 3..=6) {
             let pin = if frame == 3 || frame == 4 {
-                Some(zeroize::Zeroizing::new(hub.pin(frame == 3, &mut ticket)?))
+                let pin = hub.pin(frame == 3, &mut ticket).inspect_err(|error| {
+                    if frame == 3 && matches!(error, Error::Auth) {
+                        hub.record_attempt(id, AttemptState::PairingClosed);
+                    }
+                })?;
+                Some(zeroize::Zeroizing::new(pin))
             } else {
                 None
             };
@@ -245,6 +286,7 @@ async fn connection(
                     write_frame(&mut writer, reply.frame, &reply.message, &mut cipher).await?;
                     if let Some(new) = reply.cipher {
                         cipher = Some(new);
+                        hub.record_attempt(id, AttemptState::Verified);
                         hub.connected(id, auth.authenticated.clone());
                     }
                 }
@@ -270,6 +312,11 @@ async fn connection(
             }
         } else if frame == 8 && auth.authenticated.is_some() {
             codec::validate_xid(&message)?;
+            // Replies are matched by transaction ID and may omit _i. They
+            // never represent input, even when an identifier is echoed.
+            if matches!(message.get("_t"), Ok(Value::Int(3))) {
+                continue;
+            }
             let ident = message.get("_i")?.text()?;
             match ident {
                 "_tiStart" | "_tiStop" if message.get("_t")?.uint()? == 2 => {
@@ -360,6 +407,20 @@ async fn write_frame(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn restart_reuses_the_endpoint_and_falls_back_when_busy() {
+        let ip = IpAddr::from([127, 0, 0, 1]);
+        let receiver = uuid::Uuid::new_v4().to_string();
+        let listener = listen(ip, &receiver).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let fallback = listen(ip, &receiver).await.unwrap().local_addr().unwrap();
+        assert_eq!(fallback.ip(), ip);
+        assert_ne!(fallback.port(), address.port());
+        drop(listener);
+        let restored = listen(ip, &receiver).await.unwrap();
+        assert_eq!(restored.local_addr().unwrap(), address);
+    }
+
     #[tokio::test]
     async fn fragmented_tcp_frame() {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

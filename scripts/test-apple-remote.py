@@ -34,6 +34,14 @@ async def main():
         proc.stdin.write((text + "\n").encode())
         await proc.stdin.drain()
     port = await receive("port")
+    async def wait_for_attempt(expected):
+        async with asyncio.timeout(3):
+            while True:
+                await send("status")
+                status = await receive("status")
+                if (status["lastAttempt"] or {}).get("state") == expected:
+                    return status
+                await asyncio.sleep(.02)
     def config(credentials=None):
         cfg = AppleTV("127.0.0.1", "Canapey test")
         cfg.add_service(ManualService("test", Protocol.Companion, port, {}, credentials=credentials))
@@ -140,11 +148,32 @@ async def main():
         pending = atv.close()
         if pending:
             await asyncio.gather(*pending)
-        # Reopen the touch session over a new connection using the remembered identity.
+        # Recreate the entire receiver. Use only the remembered address and credentials.
+        remembered = await wait_for_attempt("disconnected")
+        assert len(remembered["devices"]) == 1 and not remembered["devices"][0]["connected"]
+        await send("restart")
+        assert await receive("port") == port, "The cached Companion endpoint changed"
+        await send("status")
+        status = await receive("status")
+        assert status["devices"] == remembered["devices"] and status["lastAttempt"] is None
         protocols.clear()
         with patch.object(CompanionProtocol, "_handle_opack", observe_opack):
             atv = await pyatv.connect(config(credentials), asyncio.get_running_loop())
         assert len(protocols) == 1
+        # A response to an event has no command identifier. It must neither
+        # dispatch a button nor close the authenticated connection.
+        protocol = protocols[0]
+        events.clear()
+        protocol.send_opack(FrameType.E_OPACK, {"_t": 3, "_x": 0, "_c": {}})
+        protocol.send_opack(FrameType.E_OPACK, {
+            "_t": 3, "_x": 1, "_i": "_hidC", "_c": {"_hidC": 6, "_hBtS": 2}
+        })
+        reply = await protocol.exchange_opack(
+            FrameType.E_OPACK, {"_i": "FetchAttentionState", "_t": 2, "_c": {}}, timeout=3
+        )
+        assert reply["_c"]["state"] == 3
+        assert (await wait_for_attempt("verified"))["devices"][0]["connected"]
+        assert not any("action" in event for event in events), "A response dispatched a button"
         for dimensions in ({}, {"_width": 640}, {"_height": 480}):
             reply = await protocols[0].exchange_opack(
                 FrameType.E_OPACK, {"_i": "_touchStart", "_t": 2, "_c": dimensions}, timeout=3
@@ -172,7 +201,8 @@ async def main():
         else:
             other.close()
             raise AssertionError("revoked identity accepted")
-        print("PASS: wrong PIN rejected, delayed PIN entry, signed-safe XID boundaries in encrypted session/keyboard replies, keyboard focus/read/append/replace/clear, commands, reconnect, revocation")
+        assert not (await wait_for_attempt("rejected"))["devices"]
+        print("PASS: wrong PIN rejected, delayed PIN entry, signed-safe XID boundaries in encrypted session/keyboard replies, keyboard focus/read/append/replace/clear, commands, restart, reconnect, response frames, attempt status, revocation")
     finally:
         await send("quit")
         await asyncio.wait_for(proc.wait(), 10)

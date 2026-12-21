@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::watch;
 use zeroize::Zeroize;
@@ -126,6 +126,27 @@ pub struct PairingStatus {
     pub pin: Option<String>,
     pub seconds_remaining: u64,
     pub devices: Vec<Device>,
+    pub last_attempt: Option<Attempt>,
+}
+#[derive(Clone, Serialize)]
+pub struct Attempt {
+    #[serde(skip)]
+    connection: u64,
+    state: AttemptState,
+    timestamp: u64,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+enum AttemptState {
+    Contact,
+    PairingClosed,
+    Rejected,
+    Interrupted,
+    Verified,
+    Disconnected,
+    SessionError,
+    Busy,
+    StorageError,
 }
 #[derive(Clone, Serialize)]
 pub struct Device {
@@ -143,6 +164,7 @@ struct Inner {
     pairing: Option<Pairing>,
     generation: u64,
     connected: BTreeMap<u64, String>,
+    last_attempt: Option<Attempt>,
 }
 pub type Persist = Arc<dyn Fn(&Identity) -> Result<()> + Send + Sync>;
 pub type ActionSink = Arc<dyn Fn(Action) + Send + Sync>;
@@ -164,6 +186,7 @@ impl Hub {
                 pairing: None,
                 generation: 0,
                 connected: BTreeMap::new(),
+                last_attempt: None,
             }),
             persist,
             actions,
@@ -199,6 +222,7 @@ impl Hub {
         let inner = self.inner.lock().unwrap();
         let active = inner.pairing.as_ref().filter(|p| p.until > Instant::now());
         PairingStatus {
+            last_attempt: inner.last_attempt.clone(),
             pin: active.map(|p| p.pin.to_string()),
             seconds_remaining: active.map_or(0, |p| {
                 p.until.saturating_duration_since(Instant::now()).as_secs() + 1
@@ -213,6 +237,45 @@ impl Hub {
                 })
                 .collect(),
         }
+    }
+    // Retain one anonymous result across UI polls. A previous socket may close
+    // after its replacement has already connected.
+    fn record_attempt(&self, connection: u64, state: AttemptState) {
+        let mut inner = self.inner.lock().unwrap();
+        if inner
+            .last_attempt
+            .as_ref()
+            .is_some_and(|a| a.connection > connection)
+        {
+            return;
+        }
+        inner.last_attempt = Some(Attempt {
+            connection,
+            state,
+            timestamp: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs(),
+        });
+    }
+    fn finish_attempt(&self, connection: u64, error: Error) {
+        use AttemptState::*;
+        let mut inner = self.inner.lock().unwrap();
+        let Some(attempt) = inner
+            .last_attempt
+            .as_mut()
+            .filter(|a| a.connection == connection)
+        else {
+            return;
+        };
+        attempt.state = match (attempt.state, error) {
+            (PairingClosed, _) => PairingClosed,
+            (Verified, Error::Io) => Disconnected,
+            (Verified, _) => SessionError,
+            (_, Error::Storage) => StorageError,
+            (_, Error::Auth) => Rejected,
+            _ => Interrupted,
+        };
     }
     pub fn revoke(&self, id: &str) -> Result<()> {
         let mut inner = self.inner.lock().unwrap();
@@ -303,6 +366,24 @@ mod tests {
     use super::*;
     fn hub() -> Arc<Hub> {
         Hub::new(Identity::new(), Arc::new(|_| Ok(())), Arc::new(|_| {})).unwrap()
+    }
+    #[test]
+    fn short_attempts_survive_polling_and_late_disconnects() {
+        use AttemptState::*;
+        let h = hub();
+        h.record_attempt(1, Verified);
+        h.record_attempt(2, Contact);
+        h.finish_attempt(2, Error::Auth);
+        h.finish_attempt(1, Error::Io);
+        assert_eq!(h.status().last_attempt.unwrap().state, Rejected);
+        h.record_attempt(3, Verified);
+        h.finish_attempt(3, Error::Protocol);
+        let snapshot = serde_json::to_value(h.status()).unwrap();
+        assert_eq!(snapshot["lastAttempt"]["state"], "sessionError");
+        assert!(snapshot["lastAttempt"].get("connection").is_none());
+        h.record_attempt(4, Verified);
+        h.finish_attempt(4, Error::Io);
+        assert_eq!(h.status().last_attempt.unwrap().state, Disconnected);
     }
     #[test]
     fn pairing_expires_cancels_and_limits_attempts() {

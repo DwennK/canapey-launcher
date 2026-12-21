@@ -34,6 +34,7 @@ impl Default for Status {
             address: None,
             error: None,
             pairing: PairingStatus {
+                last_attempt: None,
                 pin: None,
                 seconds_remaining: 0,
                 devices: vec![],

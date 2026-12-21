@@ -54,6 +54,7 @@ async (page) => {
   const toggle=page.getByRole('switch',{name:/Enable iPhone remote/});
   assert(!await toggle.isChecked(),'Enabled by default');
   await toggle.check();
+  await page.getByText(/No connection has reached this PC/).waitFor();
   await page.getByRole('button',{name:'Pair an iPhone',exact:true}).waitFor();
   await page.getByRole('button',{name:'Pair an iPhone',exact:true}).click();
   await page.getByLabel('Pairing code').waitFor();
@@ -73,6 +74,31 @@ async (page) => {
   await page.getByRole('button',{name:'Pair an iPhone',exact:true}).click();
   await page.evaluate(()=>{const qa=window.__appleQA;qa.state.pairing={pin:null,secondsRemaining:0,devices:[{id:'test-iphone-00000000',connected:true}]};qa.emit('apple-remote-status',qa.state);});
   await page.getByRole('button',{name:'Unpair device 1'}).waitFor();
+  await page.locator('.apple-state').filter({hasText:'Connected'}).waitFor();
+  await page.getByText('Name and network',{exact:true}).click();
+  const attempt=async state=>page.evaluate(state=>{
+    const qa=window.__appleQA;
+    qa.state.pairing.devices[0].connected=state==='verified';
+    qa.state.pairing.lastAttempt={state,timestamp:Math.floor(Date.now()/1000)};
+    qa.emit('apple-remote-status',structuredClone(qa.state));
+  },state);
+  await attempt('rejected');
+  await page.getByText('Remembered',{exact:true}).waitFor();
+  await page.getByText(/select Canapey — Chambre/).waitFor();
+  await page.getByText(/could not verify the device/).waitFor();
+  await attempt('sessionError');
+  await page.getByText(/remote session failed/).waitFor();
+  await page.locator('.apple-state.failed').filter({hasText:'Last attempt failed'}).waitFor();
+  await page.locator('.settings-content').evaluate(e=>e.scrollTop=0);
+  await page.screenshot({path:'output/playwright/apple-remote-reconnect.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.settings-content').evaluate(e=>e.scrollTop=0);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Reconnect overflow');
+  await page.screenshot({path:'output/playwright/apple-remote-reconnect-mobile.png',animations:'disabled'});
+  await page.setViewportSize({width:1440,height:900});
+  await attempt('verified');
+  await page.locator('.apple-state').filter({hasText:'Connected'}).waitFor();
+  assert(!await page.getByText(/remote session failed/).count(),'Stale failure after reconnect');
   await page.getByRole('button',{name:'Unpair device 1'}).click();
   await page.getByRole('button',{name:'Unpair device 1'}).waitFor({state:'hidden'});
   await page.evaluate(()=>{const qa=window.__appleQA;qa.state.running=false;qa.state.error='Aucun réseau privé IPv4 disponible.';qa.emit('apple-remote-status',qa.state);});
@@ -108,5 +134,5 @@ async (page) => {
   await page.getByRole('status').filter({hasText:'Available on Windows'}).waitFor();
   assert(await toggle.isDisabled(),'Non-Windows native app can enable receiver');
   assert(!errors.length,errors.join('; '));
-  return {passed:true,consoleErrors:errors,screenshots:['apple-remote-desktop.png','apple-remote-mobile-error.png','apple-remote-mobile-pairing.png']};
+  return {passed:true,consoleErrors:errors,screenshots:['apple-remote-desktop.png','apple-remote-mobile-error.png','apple-remote-mobile-pairing.png','apple-remote-reconnect.png','apple-remote-reconnect-mobile.png']};
 }
