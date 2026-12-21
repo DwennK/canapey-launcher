@@ -232,7 +232,10 @@ defineExpose({ handle });
   resize: vertical;
   font-size: 22px;
   margin-bottom: 18px;
+  border-radius: 16px;
+  background: #101012;
 }
+.keyboard-panel button:hover { background-color: #4b4b50; }
 .keyboard-row {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -241,9 +244,10 @@ defineExpose({ handle });
 }
 .keyboard-panel button {
   min-height: 48px;
-  border: 1px solid #ffffff24;
-  border-radius: 10px;
-  background: #ffffff08;
+  border: 1px solid #ffffff0d;
+  border-radius: 12px;
+  background: #39393e;
+  box-shadow: 0 2px 0 #0005;
   color: inherit;
   padding: 10px;
   font-size: 18px;
@@ -291,7 +295,8 @@ defineExpose({ handle });
   .keyboard-panel button {
     padding: 8px 3px;
     font-size: 14px;
-    min-height: 42px;
+    min-height: 44px;
+    border-radius: 8px;
   }
   .keyboard-tools,
   .keyboard-bottom {

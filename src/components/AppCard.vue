@@ -52,11 +52,11 @@ function cancelTouch() {
 }
 function pointerDown(event: PointerEvent) {
   suppressClick = false;
-  if (!props.hasOptions || event.pointerType === "mouse" || !event.isPrimary)
+  if (!props.hasOptions || event.button !== 0 || !event.isPrimary)
     return;
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
   emit("select");
-  hold.start("touch", () => {
+  hold.start("pointer", () => {
     suppressClick = true;
     emit("options");
   });
@@ -70,7 +70,7 @@ function pointerMove(event: PointerEvent) {
 }
 function pointerUp(event: PointerEvent) {
   if (pointer?.id !== event.pointerId) return;
-  if (!hold.release("touch")) suppressClick = true;
+  if (!hold.release("pointer")) suppressClick = true;
   pointer = null;
 }
 function click(event: MouseEvent) {
@@ -86,7 +86,7 @@ function contextMenu(event: MouseEvent) {
   cancelTouch();
   emit("options");
 }
-// A touch release can target the newly opened overlay rather than the card.
+// A pointer release can target the newly opened overlay rather than the card.
 // Consume that gesture's compatibility click in capture phase, wherever it lands.
 function suppressGestureClick(event: MouseEvent) {
   if (!suppressClick || event.detail === 0) return;

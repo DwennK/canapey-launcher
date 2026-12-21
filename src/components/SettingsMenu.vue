@@ -5,6 +5,7 @@ import { focusableItems, focusDirection, focusElement, rememberFocus, restoreFoc
 import { findSettings, settingsPages, settingsSections, type SettingsPage } from '../lib/settings-navigation';
 import type { Action } from '../lib/types';
 import Icon from './Icon.vue';
+import SettingsIcon from './SettingsIcon.vue';
 
 const props = defineProps<{ route: SettingsPage; index: boolean; linkedFrom: SettingsPage | null; saveStatus: string }>();
 const emit = defineEmits<{ open: [page: SettingsPage]; browse: []; detail: []; back: []; close: [] }>();
@@ -16,7 +17,17 @@ const sections = computed(() => settingsSections.map(section => ({
   title: section.title, pages: matches.value.filter(page => section.pages.some(entry => entry === page)),
 })).filter(section => section.pages.length)
   .sort((a, b) => matches.value.indexOf(a.pages[0]!) - matches.value.indexOf(b.pages[0]!)));
-const sectionName = computed(() => settingsSections.find(section => section.pages.some(page => page === props.route))!.title);
+// The selection moves within the scrollable list. The focus outline follows input independently.
+const list = ref<HTMLElement>();
+const selection = ref<{ transform: string; height: string }>();
+function positionSelection() {
+  const row = list.value?.querySelector<HTMLElement>('[aria-current="page"]');
+  selection.value = row?.offsetHeight
+    ? { transform: 'translateY(' + row.offsetTop + 'px)', height: row.offsetHeight + 'px' }
+    : undefined;
+}
+const resize = new ResizeObserver(positionSelection);
+watch([() => props.route, sections, () => props.index], positionSelection, { flush: 'post' });
 const bookmarks = new Map<SettingsPage, FocusBookmark>();
 const compact = window.matchMedia('(max-width: 840px)');
 let observer: MutationObserver | undefined;
@@ -118,6 +129,11 @@ watch(() => props.route, async () => {
   focusContent();
 });
 onMounted(() => {
+  if (list.value) {
+    resize.observe(list.value);
+    resize.observe(list.value.firstElementChild!);
+  }
+  positionSelection();
   compact.addEventListener('change', syncVisibleFocus);
   // A lazy page may initially have no controls. Hand focus to it once it loads.
   observer = new MutationObserver(() => {
@@ -128,18 +144,17 @@ onMounted(() => {
   });
   if (body.value) observer.observe(body.value, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-busy'] });
 });
-onUnmounted(() => { alive = false; observer?.disconnect(); compact.removeEventListener('change', syncVisibleFocus); });
-defineExpose({ navigate, focusRail, openSearch, closeSearch });
+onUnmounted(() => { alive = false; resize.disconnect(); observer?.disconnect(); compact.removeEventListener('change', syncVisibleFocus); });
+defineExpose({ navigate, focusRail, focusContent, openSearch, closeSearch });
 </script>
 
 <template>
   <div class="settings-shell" :class="{ 'show-index': index || searching }">
     <nav ref="rail" class="settings-rail" :aria-label="t('Settings pages')" data-nav-scope="settings-rail">
       <div class="rail-heading">
-        <div class="rail-brand"><img src="/brand/canapey-mark.svg" alt="" />Canapey</div>
+        <h2>{{ t('Settings') }}</h2>
         <button class="settings-close" :aria-label="t('Close settings')" @click="emit('close')"><Icon name="close" :size="19" /></button>
       </div>
-      <h2>{{ t('Settings') }}</h2>
       <div class="settings-find">
         <Icon name="search" :size="18" />
         <input v-if="searching" ref="searchField" v-model="query" type="search" :aria-label="t('Search settings')" :placeholder="t('Find a setting')" autocomplete="off"
@@ -147,23 +162,26 @@ defineExpose({ navigate, focusRail, openSearch, closeSearch });
         <button v-if="searching" class="end-search" :aria-label="t('Cancel search')" @click="closeSearch"><Icon name="close" :size="15" /></button>
         <button v-else ref="searchButton" @click="openSearch">{{ t('Find a setting') }}</button>
       </div>
-      <div class="settings-sections">
-        <div v-for="section in sections" :key="section.title" class="rail-section" role="group" :aria-label="t(section.title)">
-          <h3>{{ t(section.title) }}</h3>
-          <button v-for="page in section.pages" :key="page" :data-settings-route="page" :data-focus-key="`settings:${page}`"
-            :aria-current="route === page ? 'page' : undefined" @focus="!searching && emit('browse')" @click="openPage(page)">
-            <span class="rail-icon"><Icon :name="settingsPages[page].icon" :size="19" /></span>
-            {{ t(settingsPages[page].title) }}
-          </button>
+      <div ref="list" class="settings-sections">
+        <div class="rail-pages">
+          <div v-if="selection" class="rail-selection" :style="selection" aria-hidden="true" />
+          <div v-for="section in sections" :key="section.title" class="rail-section" role="group" :aria-label="t(section.title)">
+            <h3>{{ t(section.title) }}</h3>
+            <button v-for="page in section.pages" :key="page" :data-settings-route="page" :data-focus-key="`settings:${page}`"
+              :aria-current="route === page ? 'page' : undefined" @focus="!searching && emit('browse')" @click="openPage(page)">
+              <SettingsIcon :page="page" />
+              {{ t(settingsPages[page].title) }}
+            </button>
+          </div>
+          <p v-if="!sections.length" role="status">{{ t('No matching settings.') }}</p>
         </div>
-        <p v-if="!sections.length" role="status">{{ t('No matching settings.') }}</p>
       </div>
     </nav>
     <section class="settings-detail" aria-labelledby="settings-page-title">
       <header class="settings-heading">
         <button v-if="linkedFrom" class="settings-back" @click="emit('back')"><Icon name="back" :size="18" />{{ t('Back to {0}', [t(settingsPages[linkedFrom].title)]) }}</button>
         <button v-else class="settings-back compact-back" :aria-label="t('Back to settings')" @click="emit('back')"><Icon name="back" :size="18" />{{ t('Settings') }}</button>
-        <p>{{ t(sectionName) }}</p><h2 id="settings-page-title">{{ t(settingsPages[route].title) }}</h2>
+        <h2 id="settings-page-title">{{ t(settingsPages[route].title) }}</h2>
       </header>
       <div ref="body" class="settings-content" :data-settings-page="route" data-nav-scope="settings-content" tabindex="-1" @focusin="remember" @focusout="leaveContent">
         <div :key="route" class="settings-page"><slot /></div>

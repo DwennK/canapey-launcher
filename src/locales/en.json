@@ -984,5 +984,12 @@
   "You can close this tab.": "You can close this tab.",
   "Favorite": "Favorite",
   "Add to favorites": "Add to favorites",
-  "Remove from favorites": "Remove from favorites"
+  "Remove from favorites": "Remove from favorites",
+  "Control Center": "Control Center",
+  "Set up": "Set up",
+  "Enabled": "Enabled",
+  "Choose an output": "Choose an output",
+  "← → Volume · {0} Mute": "← → Volume · {0} Mute",
+  "← → Volume · {0} Unmute": "← → Volume · {0} Unmute",
+  "Navigate · {0} Choose": "Navigate · {0} Choose"
 }

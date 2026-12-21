@@ -52,8 +52,8 @@ async page => {
   const assert = (ok,message) => { if (!ok) throw Error(message); };
   const focused = locator => locator.evaluate(el => el === document.activeElement);
   const pane = page.locator('.settings-content');
-  const routeNames = ['Display','Ambience','Sound','Apps','Controllers','Remote','iPhone','TV','Startup and system','Updates','Diagnostics'];
-  const routes = ['display','ambience','sound','apps','controls','remote','iphone','tv','system','updates','diagnostic'];
+  const routeNames = ['Display','Ambience','Sound','Apps','Services','Controllers','Remote','iPhone','TV','Startup and system','Updates','Diagnostics'];
+  const routes = ['display','ambience','sound','apps','services','controls','remote','iphone','tv','system','updates','diagnostic'];
   const counts = [];
   async function tabTo(locator) {
     await locator.waitFor({timeout:3000});

@@ -231,7 +231,7 @@ defineExpose({ navigate, focusInitial });
 <style scoped>
 .app-picker {
   display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  color: #f5f5f7; background: #222428;
+  color: #f5f5f7; background: var(--menu-surface);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 header { padding: 29px 30px 18px; }
@@ -240,14 +240,14 @@ header { padding: 29px 30px 18px; }
 .picker-sources button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 13px; background: #353940; border-radius: 9px; font-size: calc(16px * var(--ui-scale)); }
 header p { margin: 7px 0 0; color: #bdc0c6; font-size: calc(16px * var(--ui-scale)); line-height: 1.4; }
 .picker-tools { display: flex; align-items: stretch; gap: 9px; padding: 0 28px 14px; }
-.picker-search, .picker-more { background: #17191c; border: 1px solid #ffffff20; border-radius: 10px; }
+.picker-search, .picker-more { background: #ffffff12; border: 1px solid transparent; border-radius: 15px; }
 .picker-search { flex: 1; min-width: 0; display: flex; align-items: center; padding-left: 13px; gap: 8px; color: #aaaeb6; }
 .picker-search:has(input:focus-visible), :root[data-input-mode=directional] .picker-search:has(input:focus) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .app-picker .picker-search input[type=search] { min-width: 0; flex: 1; height: 46px; color: #f5f5f7; padding: 0; font: inherit; font-size: calc(16px * var(--ui-scale)); border: none; background: transparent; }
 .app-picker .picker-search input:focus { outline: none; box-shadow: none; }
 .picker-search input::-webkit-search-cancel-button { display: none; }
 .picker-search input::placeholder { color: #a5a9b1; }
-.picker-search button, .picker-more { display: grid; place-items: center; min-width: 42px; min-height: 42px; color: #c5c8cf; border-radius: 8px; }
+.picker-search button, .picker-more { display: grid; place-items: center; min-width: 42px; min-height: 42px; color: #c5c8cf; border-radius: 13px; }
 .picker-search button { margin: 2px; }
 .picker-more[aria-expanded=true], .picker-more:hover, .picker-search button:hover { background: #353940; }
 .picker-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 30px 12px; }
@@ -304,6 +304,6 @@ footer button { display: inline-flex; align-items: center; justify-content: cent
 }
 </style>
 <style>
-.panel.picker-panel { display: flex; flex-direction: column; width: min(calc(635px * var(--ui-scale)), 100%); max-height: min(88svh, 900px); padding: 0; overflow: hidden; border-radius: 21px; background: #222428; }
+.panel.picker-panel { display: flex; flex-direction: column; width: min(calc(635px * var(--ui-scale)), 100%); max-height: min(88svh, 900px); padding: 0; overflow: hidden; border-radius: 21px; background: var(--menu-surface); }
 @media (max-width:600px) { .overlay:has(.picker-panel) { padding: 12px; } .panel.picker-panel { width: 100%; max-height: calc(100svh - 24px); border-radius: 17px; } }
 </style>

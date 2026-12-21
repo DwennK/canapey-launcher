@@ -9,7 +9,8 @@ async (page) => {
   await initialCdp.detach();
   page.on("pageerror", (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => {
+  const initial = await page.evaluate(async () => (await import('/src/lib/types.ts')).defaults());
+  await page.addInitScript(initial => {
     const callbacks = new Map(),
       events = new Map();
     let id = 0;
@@ -32,6 +33,8 @@ async (page) => {
         source: "QA",
       })),
       settings: {
+        ...initial.settings,
+        locale: 'en',
         fullscreen: true,
         autostart: false,
         monitor: null,
@@ -98,7 +101,7 @@ async (page) => {
         return null;
       },
     };
-  });
+  }, initial);
   await page.reload();
   const card = (name) =>
     page
@@ -157,12 +160,12 @@ async (page) => {
     for (const input of ["keyboard", "controller"]) {
       if (input === "keyboard") await page.keyboard.down("Enter");
       else await emit("accept-down");
-      await page.getByRole("dialog", { name: "Actions pour Spotify" }).waitFor();
+      await page.getByRole("dialog", { name: "Actions for Spotify" }).waitFor();
       if (input === "keyboard") await page.keyboard.up("Enter");
       else await emit("accept-up");
       assert((await resumes()).length === before + 3, "Long press resumed the app");
-      assert(await dialog().getByRole("button", { name: "Modifier", exact: true }).isVisible(), "Edit action missing");
-      assert(await dialog().getByRole("button", { name: "Fermer normalement", exact: true }).isVisible(), "Close action missing");
+      assert(await dialog().getByRole("button", { name: "Edit", exact: true }).isVisible(), "Edit action missing");
+      assert(await dialog().getByRole("button", { name: "Close normally", exact: true }).isVisible(), "Close action missing");
       await close();
     }
     assert((await launches()) === 1, "Resuming must not relaunch");
@@ -170,9 +173,9 @@ async (page) => {
   assert((await resumes()).every((c) => c.args.id === "spotify"), "Wrong app resumed");
   await page.setViewportSize({ width: 1440, height: 900 });
   // Native errors remain visible without relaunching or losing card focus.
-  await page.evaluate(() => { window.__qa.resumeError = "QA : reprise indisponible"; });
+  await page.evaluate(() => { window.__qa.resumeError = "Resume unavailable in fixture"; });
   await page.keyboard.press("Enter");
-  await page.getByText("QA : reprise indisponible", { exact: true }).waitFor();
+  await page.getByText("Resume unavailable in fixture", { exact: true }).waitFor();
   assert(await card("Spotify").evaluate((e) => e === document.activeElement), "Resume error lost focus");
   const beforeFallback = (await resumes()).length;
   await page.evaluate(() => { window.__qa.resumeError = null; });
@@ -182,14 +185,16 @@ async (page) => {
     }]), status);
     await page.keyboard.press("Enter");
     await dialog().waitFor();
-    if (status === "untracked")
-      assert(await dialog().getByRole("button", { name: "Reprendre", exact: true }).isDisabled(), "Untracked direct resume enabled");
+    if (status === "untracked") {
+      assert(await dialog().getByRole("button", { name: "Resume", exact: true }).count() === 0, "Untracked direct resume enabled");
+      assert(await dialog().getByRole("button", { name: "Canapey Assist" }).isVisible(), "Shared window needs Assist");
+    }
     await close();
   }
   assert((await resumes()).length === beforeFallback && (await launches()) === 1, "Fallback sessions resumed or relaunched");
   await page.evaluate(() => window.__qa.emit("sessions", []));
   await page.keyboard.down("Enter");
-  await page.getByRole("dialog", { name: "Actions pour Spotify" }).waitFor();
+  await page.getByRole("dialog", { name: "Actions for Spotify" }).waitFor();
   await page.keyboard.down("Enter"); // OS repeat cannot activate the menu.
   await page.keyboard.up("Enter");
   assert((await launches()) === 1, "Long Enter must not launch");
@@ -239,22 +244,33 @@ async (page) => {
   await emit("options");
   await dialog().waitFor();
   await close();
+  // Pointer holds and keyboard menu shortcuts must not activate the underlying card.
+  await card("Internet").click({ delay: 720 });
+  await dialog().waitFor();
+  await close();
+  await page.keyboard.press("Shift+F10");
+  await dialog().waitFor();
+  await close();
+  assert((await launches()) === 2, "A menu gesture launched the card");
   // Right click targets the clicked card, then nested actions restore its focus.
   await card("Spotify").click({ button: "right" });
-  await dialog().getByRole("button", { name: "Modifier", exact: true }).click();
+  await dialog().getByRole("button", { name: "Add to favorites", exact: true }).click();
+  await page.waitForFunction(() => window.__qa.config().apps[0].favorite);
+  assert(await card("Spotify").locator('.card-favorite').count() === 1, "Favorite marker missing");
+  await dialog().getByRole("button", { name: "Edit", exact: true }).click();
   await page
-    .getByRole("textbox", { name: "Nom", exact: true })
+    .getByRole("textbox", { name: "Name", exact: true })
     .fill("Spotify salon");
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Actions pour Spotify salon" })
+    .getByRole("dialog", { name: "Actions for Spotify salon" })
     .waitFor();
-  await dialog().getByRole("button", { name: "Déplacer", exact: true }).click();
+  await dialog().getByRole("button", { name: "Move", exact: true }).click();
   await dialog()
-    .getByRole("button", { name: "Déplacer après", exact: true })
+    .getByRole("button", { name: "Move later", exact: true })
     .click();
   await dialog()
-    .getByRole("button", { name: "Déplacer après", exact: true })
+    .getByRole("button", { name: "Move later", exact: true })
     .click();
   assert(
     (await page.evaluate(() => window.__qa.config().apps[2].name)) ===
@@ -263,7 +279,7 @@ async (page) => {
   );
   assert(
     await page
-      .getByRole("button", { name: "Terminé", exact: true })
+      .getByRole("button", { name: "Done", exact: true })
       .evaluate((e) => e === document.activeElement),
     "Move boundary lost focus",
   );
@@ -274,20 +290,22 @@ async (page) => {
     "Move lost selected card",
   );
   await card("Spotify salon").click({ button: "right" });
+  await dialog().getByRole("button", { name: "Remove from favorites", exact: true }).click();
+  await page.waitForFunction(() => !window.__qa.config().apps[2].favorite);
   await dialog()
-    .getByRole("button", { name: "Retirer la carte", exact: true })
+    .getByRole("button", { name: "Remove card", exact: true })
     .click();
   assert(
     await page
-      .getByRole("button", { name: "Annuler", exact: true })
+      .getByRole("button", { name: "Cancel", exact: true })
       .evaluate((e) => e === document.activeElement),
     "Removal must focus cancel",
   );
   await page.keyboard.press("Enter");
   await dialog()
-    .getByRole("button", { name: "Retirer la carte", exact: true })
+    .getByRole("button", { name: "Remove card", exact: true })
     .click();
-  await page.getByRole("button", { name: "Retirer", exact: true }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
   await dialog().waitFor({ state: "hidden" });
   assert((await card("Spotify salon").count()) === 0, "Removal failed");
   // Running / untracked sessions expose only the applicable actions.
@@ -303,17 +321,17 @@ async (page) => {
   );
   await card("Internet").click({ button: "right" });
   await dialog()
-    .getByRole("button", { name: "Reprendre", exact: true })
+    .getByRole("button", { name: "Resume", exact: true })
     .click();
   await dialog()
-    .getByRole("button", { name: "Fermer normalement", exact: true })
+    .getByRole("button", { name: "Close normally", exact: true })
     .click();
   await dialog().waitFor({ state: "hidden" });
   await card("Internet").click({ button: "right" });
   await dialog()
-    .getByRole("button", { name: "Forcer la fermeture", exact: true })
+    .getByRole("button", { name: "Force close", exact: true })
     .click();
-  await page.getByRole("button", { name: "Annuler", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.evaluate(() =>
     window.__qa.emit("sessions", [
       {
@@ -326,13 +344,13 @@ async (page) => {
   );
   assert(
     await dialog()
-      .getByRole("button", { name: "Reprendre", exact: true })
+      .getByRole("button", { name: "Resume", exact: true })
       .isDisabled(),
     "Untracked resume enabled",
   );
   assert(
     await dialog()
-      .getByRole("button", { name: "Ne plus suivre", exact: true })
+      .getByRole("button", { name: "Stop tracking", exact: true })
       .isVisible(),
     "Untracked label missing",
   );
@@ -344,17 +362,17 @@ async (page) => {
     await card('Internet').focus();
     await page.keyboard.down('Enter');await dialog().waitFor();await page.keyboard.up('Enter');
     await page.evaluate(() => window.__qa.emit('sessions', [{appId:'internet',name:'Internet',status:'closing',canForce:true}]));
-    await page.getByRole('button',{name:'Forcer la fermeture',exact:true}).waitFor();
+    await page.getByRole('button',{name:'Force close',exact:true}).waitFor();
     await page.waitForFunction(() => {const r=document.querySelector('.quick-panel')?.getBoundingClientRect();return r&&r.top>=15&&r.bottom<=innerHeight-15&&r.left>=15&&r.right<=innerWidth-15;});
-    const last = page.getByRole('button',{name:'Retirer la carte',exact:true});
+    const last = page.getByRole('button',{name:'Remove card',exact:true});
     await last.focus();await last.scrollIntoViewIfNeeded();
     const bottom=await last.boundingBox();assert(bottom.y+bottom.height<=viewport.height-15,'Last action is clipped');
     await page.screenshot({path:`output/playwright/quick-contained-${viewport.width}x${viewport.height}.png`});
     await close();
   }
   await page.setViewportSize({width:1440,height:900});
-  await page.getByRole('button',{name:'Paramètres',exact:true}).click();
-  await page.getByRole('button',{name:'Fermer',exact:true}).click();
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.getByRole('button',{name:'Close settings',exact:true}).click();
   await dialog().waitFor({state:'hidden'});
   assert(await page.locator('main').getAttribute('data-card-focus')==='false','Card remains highlighted with header focus');
   assert(await page.locator('.app-card.selected .card-visual').evaluate(el=>getComputedStyle(el,'::after').borderTopColor)==='rgba(0, 0, 0, 0)','Card still has a focus ring');
@@ -413,20 +431,20 @@ async (page) => {
   for (const viewport of [{width:1440,height:900}, {width:390,height:844}]) {
     await page.setViewportSize(viewport);
     await page.keyboard.press('F1');
-    await page.getByRole('button',{name:'Diagnostic',exact:true}).click();
+    await page.getByRole('button',{name:'Diagnostics',exact:true}).click();
     const running = {appId:'internet',name:'Internet',status:'running',canForce:true};
     await page.evaluate(session => window.__qa.emit('sessions',[session]), running);
-    await page.locator('.session-detail').getByRole('button',{name:'Fermer',exact:true}).click();
+    await page.locator('.session-detail').getByRole('button',{name:'Close',exact:true}).click();
     // The tracker sends Home first, then the refreshed list, after close_app returns.
     await page.evaluate(() => { window.__qa.emit('home',true); window.__qa.emit('sessions',[]); });
     await page.locator('.session-detail').waitFor({state:'hidden'});
-    assert(await page.getByRole('heading',{name:'Diagnostic',exact:true}).isVisible(), 'Diagnostic closed after normal app exit');
+    assert(await page.getByRole('heading',{name:'Diagnostics',exact:true}).isVisible(), 'Diagnostic closed after normal app exit');
     assert(await dialog().evaluate(el => el.contains(document.activeElement)), 'Focus lost after removed session');
     await page.screenshot({path:`output/playwright/diagnostic-close-${viewport.width}.png`});
     await page.evaluate(session => { window.__qa.emit('sessions',[session]); window.__qa.closeDuringConfirmation=true; }, running);
-    await page.locator('.session-detail').getByRole('button',{name:'Forcer',exact:true}).click();
-    await page.getByRole('button',{name:'Forcer',exact:true}).click();
-    await page.getByRole('heading',{name:'Diagnostic',exact:true}).waitFor();
+    await page.locator('.session-detail').getByRole('button',{name:'Force close',exact:true}).click();
+    await page.getByRole('button',{name:'Force close',exact:true}).click();
+    await page.getByRole('heading',{name:'Diagnostics',exact:true}).waitFor();
     assert(await page.locator('.session-detail').count() === 0, 'Forced session still present');
     await page.evaluate(() => { window.__qa.closeDuringConfirmation=false; window.__qa.emit('home',false); });
     await dialog().waitFor({state:'hidden'});

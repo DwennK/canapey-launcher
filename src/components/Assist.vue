@@ -56,7 +56,9 @@ async function show(page: Screen) {
   await nextTick();
   if (!root.value || page === 'keyboard' || page !== screen.value) return;
   const items = focusableItems(root.value);
-  focusElement((page === 'menu' && last ? items.find(el => el.dataset.item === last) : undefined) ?? items[0]);
+  const initial = page === 'audio' ? items.find(el => el.hasAttribute('data-audio-volume'))
+    : page === 'menu' && last ? items.find(el => el.dataset.item === last) : undefined;
+  focusElement(initial ?? items[0]);
 }
 function back() {
   if (screen.value === 'menu' || (screen.value === 'keyboard' && view.value?.keyboard)) void run('resume');
@@ -68,7 +70,8 @@ function handle(action: Action) {
   if (screen.value === 'keyboard') return board.value?.handle(action);
   const el = document.activeElement;
   if (action === 'accept' || action === 'accept-down') {
-    if (el instanceof HTMLButtonElement && root.value.contains(el)) el.click();
+    if (el instanceof HTMLInputElement && el.type === 'range' && screen.value === 'audio') audio.toggleMute();
+    else if (el instanceof HTMLButtonElement && root.value.contains(el)) el.click();
   } else if (['up', 'down', 'left', 'right'].includes(action)) {
     if (el instanceof HTMLInputElement && el.type === 'range' && ['left', 'right'].includes(action)) {
       audio.setVolume(audio.volume.value + (action === 'left' ? -2 : 2));
@@ -164,10 +167,10 @@ onUnmounted(() => {
 
 <style scoped>
 .assist { position:fixed; inset:0; display:flex; justify-content:flex-end; align-items:center; padding:clamp(12px,3vw,60px); background:linear-gradient(90deg,#05081119,#0508119c); font-size:clamp(16px,calc(1.34vw * var(--assist-scale,1)),28px) }
-.assist-panel { width:min(24em,100%); background:#171b22fa; border-radius:1.3em; padding:1.55em; max-height:calc(100dvh - 7vw); }
+.assist-panel { width:min(24em,100%); background:#1c1c1ffb; border-radius:1.45em; padding:1.55em; max-height:calc(100dvh - 7vw); }
 header { display:flex; align-items:center; gap:0.65em; color:var(--accent); font-weight:700; font-size:.94em }
 h1 { margin:.6em 0 .85em; font-size:1.55em; line-height:1.28; letter-spacing:-.03em; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }
-.assist-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:.32em }
+.assist-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:.18em }
 .assist-actions > button { display:flex; align-items:center; gap:.9em; text-align:left; font-weight:550; min-height:3em; padding:.7em .8em; border-radius:.72em; transition:background .14s }
 .assist-actions > button:hover { background:#ffffff12 }
 .assist .assist-actions > button:focus { background:var(--focus-surface); outline-offset:-2px; outline:2px solid var(--focus-ring) }

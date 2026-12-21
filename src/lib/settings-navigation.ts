@@ -1,16 +1,16 @@
 export const settingsPages = {
-  display: { title: 'Display', description: 'Screen, interface size and language.', icon: 'monitor' },
-  ambience: { title: 'Ambience', description: 'Backgrounds, brightness and motion.', icon: 'ambiance' },
-  sound: { title: 'Sound', description: 'Navigation sounds and volume.', icon: 'volume' },
-  apps: { title: 'Apps', description: 'Add, arrange and customize your library.', icon: 'grid' },
-  services: { title: 'Services', description: 'Manage media players and server connections.', icon: 'monitor' },
-  controls: { title: 'Controllers', description: 'Home shortcut, sticks and controller test.', icon: 'controller' },
-  remote: { title: 'Remote', description: 'Set up buttons on your Skip 1s or Flirc remote.', icon: 'remote' },
-  iphone: { title: 'iPhone', description: 'Connect Apple TV Remote from Control Center.', icon: 'phone' },
-  tv: { title: 'TV', description: 'Connect your TV and manage automatic power.', icon: 'monitor' },
-  system: { title: 'Startup and system', description: 'Windows startup, full screen and power.', icon: 'power' },
-  updates: { title: 'Updates', description: 'Check and install Canapey updates.', icon: 'update' },
-  diagnostic: { title: 'Diagnostics', description: 'Running apps, controller status and logs.', icon: 'info' },
+  display: { title: 'Display', description: 'Screen, interface size and language.' },
+  ambience: { title: 'Ambience', description: 'Backgrounds, brightness and motion.' },
+  sound: { title: 'Sound', description: 'Navigation sounds and volume.' },
+  apps: { title: 'Apps', description: 'Add, arrange and customize your library.' },
+  services: { title: 'Services', description: 'Manage media players and server connections.' },
+  controls: { title: 'Controllers', description: 'Home shortcut, sticks and controller test.' },
+  remote: { title: 'Remote', description: 'Set up buttons on your Skip 1s or Flirc remote.' },
+  iphone: { title: 'iPhone', description: 'Connect Apple TV Remote from Control Center.' },
+  tv: { title: 'TV', description: 'Connect your TV and manage automatic power.' },
+  system: { title: 'Startup and system', description: 'Windows startup, full screen and power.' },
+  updates: { title: 'Updates', description: 'Check and install Canapey updates.' },
+  diagnostic: { title: 'Diagnostics', description: 'Running apps, controller status and logs.' },
 } as const;
 export type SettingsPage = keyof typeof settingsPages;
 export const settingsSections = [

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 defineProps<{ name: string; size?: number }>();
 const paths: Record<string, string> = {
+  move: "M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3",
+  output: "M7 18H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-3M6 22l6-7 6 7Z",
+  images: "M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 16l6-6 4 4 2-2 6 6M15 8a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z",
+  adjust: "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h3m4 0h11M6 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm8 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm-8 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z",
   heart: "M12 21 3.8 13C-1.9 7 6.2.5 11 5.4l1 1.1 1-1.1C17.8.5 25.9 7 20.2 13Z",
   home: "m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9",
   ambiance: "M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",

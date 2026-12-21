@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { t, locale, languageOptions, setLocale, type Locale } from './lib/i18n';
+import { t, locale } from './lib/i18n';
 import {
   computed, defineAsyncComponent, ref, watch, onMounted, onUnmounted, nextTick,
 } from "vue";
@@ -173,6 +173,8 @@ import AddApps from "./components/AddApps.vue";
 import { controllerLabels } from "./lib/controller-labels";
 import { CardHold } from "./lib/hold";
 import Icon from "./components/Icon.vue";
+import { cardMenuLayout } from './lib/card-menu';
+import AppearanceSettings from './components/AppearanceSettings.vue';
 import SettingsMenu from './components/SettingsMenu.vue';
 import SettingChoice from './components/SettingChoice.vue';
 import { isSettingsPage, type SettingsPage } from './lib/settings-navigation';
@@ -334,6 +336,7 @@ function selectColor(color: SelectorColor) {
   void persist();
 }
 
+const audioControls = ref<InstanceType<typeof AudioControls>>();
 const audio = createAudioControls(api);
 const {
   state: audioState,
@@ -356,6 +359,7 @@ const selected = ref(0),
   panel = ref<Panel>("");
 const launcherRoot = ref<HTMLElement>();
 const cardsFocused = ref(false);
+const volumeFocused = ref(false);
 const editingControl = ref<HTMLElement | null>(null);
 const keyboardTarget = ref<HTMLInputElement | HTMLTextAreaElement | null>(null);
 const screenKeyboard = ref<InstanceType<typeof OnScreenKeyboard>>();
@@ -436,7 +440,6 @@ const settingsRoute = ref<SettingsPage>('display');
 const settingsIndex = ref(true);
 const settingsMenu = ref<InstanceType<typeof SettingsMenu>>();
 const linkedFrom = ref<SettingsPage | null>(null);
-const preferredMonitor = computed(() => monitorList.value.find(monitor => monitor.id === config.value.settings.monitor));
 function openSettingsRoute(route: SettingsPage, linked = false) {
   linkedFrom.value = linked ? settingsRoute.value : null;
   settingsRoute.value = route;
@@ -628,24 +631,22 @@ let imageTicket = 0;
 let bgTimer: ReturnType<typeof setTimeout>;
 const holdingCard = ref(false);
 const quickId = ref<string | null>(null);
-const quickAnchor = ref({ left: 16, top: 16 });
-const quickSize = ref({ width: 360, height: 540, zoom: 1 });
+const quickAnchor = ref({ left: 16, top: 32, width: 200, height: 112 });
+const quickHeight = ref(380);
 const quickPosition = computed(() => {
-  const top = Math.max(
-    16,
-    Math.min(quickAnchor.value.top - 24, height.value - quickSize.value.height - 16),
-  );
+  const anchor = quickAnchor.value;
+  const { card, menu, origin } = cardMenuLayout(anchor, width.value, height.value, quickHeight.value, config.value.settings.scale);
   return {
-    left: `${Math.max(16, Math.min(quickAnchor.value.left, width.value - quickSize.value.width - 16)) / quickSize.value.zoom}px`,
-    top: `${top / quickSize.value.zoom}px`,
-    maxHeight: `${Math.max(0, height.value - 32) / quickSize.value.zoom}px`,
+    '--art-x': card.x + 'px', '--art-y': card.y + 'px', '--art-width': card.width + 'px',
+    '--art-from-x': (anchor.left - card.x + (anchor.width - card.width) / 2) + 'px',
+    '--art-from-y': (anchor.top - card.y + (anchor.height - card.height) / 2) + 'px',
+    '--art-scale': card.width ? anchor.width / card.width : 1,
+    '--menu-x': menu.x + 'px', '--menu-y': menu.y + 'px', '--menu-width': menu.width + 'px',
+    '--menu-height': menu.maxHeight + 'px', '--menu-origin': origin,
   };
 });
 const quickObserver = new ResizeObserver(() => {
-  const element = panelRoot.value;
-  if (!element || !['quick', 'move'].includes(panel.value)) return;
-  const zoom = Number.parseFloat(getComputedStyle(element).zoom) || 1;
-  quickSize.value = { width: element.offsetWidth * zoom, height: element.offsetHeight * zoom, zoom };
+  if (panelRoot.value && ['quick', 'move'].includes(panel.value)) quickHeight.value = panelRoot.value.offsetHeight;
 });
 watch(() => [panel.value, width.value, height.value], async () => {
   quickObserver.disconnect();
@@ -712,9 +713,9 @@ async function openQuick(index: number) {
   quickId.value = current.value.id;
   await focusCard();
   const rect = cardsRoot.value
-    ?.querySelector('[aria-pressed="true"]')
+    ?.querySelector('.app-card.selected .card-visual')
     ?.getBoundingClientRect();
-  quickAnchor.value = { left: rect?.left ?? 16, top: rect?.top ?? 32 };
+  if (rect) quickAnchor.value = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
   await openPanel("quick");
 }
 async function openQuickApp() {
@@ -930,7 +931,20 @@ async function openPanel(p: Panel) {
   panel.value = p;
   await nextTick();
   if (panelRoot.value) panelRoot.value.inert = false;
-  if (p === 'settings') { settingsMenu.value?.focusRail(); return; }
+  if (p === 'settings') {
+    if (settingsIndex.value) settingsMenu.value?.focusRail();
+    else settingsMenu.value?.focusContent();
+    return;
+  }
+  if (p === 'audio' && panelRoot.value) {
+    focusElement(panelRoot.value.querySelector<HTMLInputElement>('[data-audio-volume]:enabled')
+      ?? panelRoot.value.querySelector<HTMLButtonElement>('.outputs-toggle') ?? focusableItems(panelRoot.value)[0]);
+    return;
+  }
+  if (p === 'power') {
+    focusElement(panelRoot.value?.querySelector<HTMLElement>('.power-options button') ?? undefined);
+    return;
+  }
   if (p === 'add') { appPicker.value?.focusInitial(); return; }
   if (panelRoot.value)
     focusElement(
@@ -1104,30 +1118,13 @@ function dispatch(action: Action) {
       return;
     }
   }
-  if (
-    panel.value === "audio" &&
-    panelRoot.value &&
-    (action === "up" || action === "down")
-  ) {
-    const controls = focusableItems(panelRoot.value);
-    const index = controls.indexOf(element);
-    focusElement(
-      controls[
-        Math.max(
-          0,
-          Math.min(controls.length - 1, index + (action === "up" ? -1 : 1)),
-        )
-      ],
-    );
-    return;
-  }
   if (panel.value === "audio" && element.matches("[data-audio-volume]")) {
     editingControl.value = null;
     if (action === "left" || action === "right") {
       audio.setVolume(audioVolume.value + (action === "left" ? -2 : 2));
       return;
     }
-    if (action === "accept") return;
+    if (action === "accept") { audio.toggleMute(); return; }
   }
   // Sliders use the horizontal axis; the vertical axis always leaves the row.
   if (panel.value && element instanceof HTMLInputElement && element.type === 'range') {
@@ -1172,6 +1169,7 @@ function dispatch(action: Action) {
   }
   if (panel.value) {
     if (action === "back") {
+      if (panel.value === 'audio' && audioControls.value?.collapse()) return;
       if (panel.value === 'settings') backSettings();
       else void closePanel();
       return;
@@ -1292,6 +1290,11 @@ function keyboard(e: KeyboardEvent) {
   }
   if (e.altKey || e.metaKey || e.ctrlKey) return;
   const target = e.target as HTMLElement;
+  if (!panel.value && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) && target.matches('.app-card[aria-haspopup]')) {
+    e.preventDefault();
+    dispatch('options');
+    return;
+  }
   if (e.key === "Tab") {
     editingControl.value = null;
     return;
@@ -1340,15 +1343,22 @@ function pointerInput(e: PointerEvent) {
     : null;
 }
 function focusChanged() {
+  volumeFocused.value = !!document.activeElement?.matches('[data-audio-volume]');
   cardsFocused.value = !!document.activeElement?.matches('.app-card[data-focus-key^="app:"]');
   if (!cardsFocused.value) cancelHold();
   if (editingControl.value !== document.activeElement)
     editingControl.value = null;
 }
-async function openSettings() {
-  linkedFrom.value = null;
-  settingsIndex.value = true;
-  settingsRoute.value = isSettingsPage(lastSettingsPage.value) ? lastSettingsPage.value : 'display';
+function openSettings() {
+  return showSettings();
+}
+async function showSettings(page?: SettingsPage) {
+  if (page) openSettingsRoute(page);
+  else {
+    linkedFrom.value = null;
+    settingsIndex.value = true;
+    settingsRoute.value = isSettingsPage(lastSettingsPage.value) ? lastSettingsPage.value : 'display';
+  }
   void openPanel("settings");
   try {
     monitorList.value = await api.monitors();
@@ -1957,12 +1967,18 @@ onUnmounted(() => {
         v-if="panel"
         :inert="!!keyboardTarget || !!choiceTarget"
         class="overlay"
+        :data-panel="panel"
+        :style="panel === 'quick' || panel === 'move' ? quickPosition : undefined"
         :class="{
           'quick-overlay': panel === 'quick' || panel === 'move',
           'audio-overlay': panel === 'audio',
         }"
         @click.self="closePanel"
       >
+        <div v-if="(panel === 'quick' || panel === 'move') && quickCard" class="action-preview" aria-hidden="true" inert>
+          <AppCard :name="quickCard.name" :theme="quickCard.theme" :icon="api.imageUrl(quickApp?.icon)"
+            :image="api.imageUrl(quickApp?.card)" :target="quickApp?.target" eager />
+        </div>
         <section
           ref="panelRoot"
           class="panel"
@@ -1974,14 +1990,11 @@ onUnmounted(() => {
             'controller-test-active': controllerTesting,
             'quick-panel': panel === 'quick' || panel === 'move',
           }"
-          :style="
-            panel === 'quick' || panel === 'move' ? quickPosition : undefined
-          "
           role="dialog"
           aria-modal="true"
           :aria-label="
             panel === 'romm' ? 'RomM' : panel === 'silo' ? 'Silo' : panel === 'repair' ? t('Locate application') : panel === 'youtube' ? 'YouTube' : panel === 'audio'
-              ? t('Quick controls')
+              ? t('Control Center')
               : panel === 'quick'
                 ? t('Actions for {0}', [quickCard?.name])
                 : panel === 'move'
@@ -2002,14 +2015,11 @@ onUnmounted(() => {
         >
           <div v-if="panel !== 'settings' && panel !== 'add'" class="panel-heading">
             <div class="panel-identity">
-              <img v-if="(panel === 'quick' || panel === 'move') && quickCard"
-                class="quick-app-art" :src="api.imageUrl(quickApp?.card) || `/art/${quickCard.theme}-card.webp`" alt="" />
               <div class="panel-title">
-              <span class="eyebrow">{{ panel === 'quick' || panel === 'move' ? 'APPLICATION' : 'CANAPEY' }}</span>
               <h2>
                 {{
                   panel === 'romm' ? 'RomM' : panel === 'silo' ? 'Silo' : panel === 'repair' ? t('Locate application') : panel === 'youtube' ? 'YouTube' : panel === "audio"
-                    ? t('Quick controls')
+                    ? t('Control Center')
                     : panel === "quick"
                       ? quickCard?.name
                       : panel === "move"
@@ -2063,19 +2073,35 @@ onUnmounted(() => {
             <button class="small-button" data-repair-browse @click="chooseReplacement()">{{ t('Choose a file…') }}</button>
             <button class="text-button" @click="closePanel">{{ t('Cancel') }}</button>
           </div>
-          <AudioControls
-            v-else-if="panel === 'audio'"
-            :state="audioState"
-            :volume="audioVolume"
-            :busy="audioBusy"
-            :switching="audioSwitching"
-            :error="audioError"
-            :native="native"
-            @volume="audio.setVolume"
-            @mute="audio.toggleMute"
-            @output="audio.setOutput"
-            @refresh="audio.refresh(true)"
-          />
+          <div v-else-if="panel === 'audio'" class="control-center">
+            <div class="control-devices">
+              <button @click="showSettings('controls')">
+                <i><Icon name="controller" :size="28" /></i>
+                <span>{{ t('Controller') }}<small>{{ controller || t('Set up') }}</small></span>
+              </button>
+              <button @click="showSettings('iphone')">
+                <i><Icon name="phone" :size="25" /></i>
+                <span>{{ t('iPhone') }}<small>{{ t(config.settings.appleRemote?.enabled ? 'Enabled' : 'Set up') }}</small></span>
+              </button>
+            </div>
+            <AudioControls ref="audioControls" collapsible
+              :state="audioState"
+              :volume="audioVolume"
+              :busy="audioBusy"
+              :switching="audioSwitching"
+              :error="audioError"
+              :native="native"
+              @volume="audio.setVolume"
+              @mute="audio.toggleMute"
+              @output="audio.setOutput"
+              @refresh="audio.refresh(true)"
+            />
+            <div class="control-actions">
+              <button :disabled="!native" @click="api.openAssist().catch(notify)"><Icon name="grid" />{{ t('Assist') }}</button>
+              <button @click="openSettings"><Icon name="settings" />{{ t('Settings') }}</button>
+              <button @click="openPanel('power')"><Icon name="power" />{{ t('Power') }}</button>
+            </div>
+          </div>
           <template v-else-if="panel === 'quick' && quickCard">
             <div class="quick-actions power-options">
               <button v-if="!quickSession" @click="openQuickApp"><Icon name="play" /><span>{{ t('Open') }}</span></button>
@@ -2112,7 +2138,7 @@ onUnmounted(() => {
                 <Icon name="search" /><span>{{ t('Locate application') }}</span>
               </button>
               <button @click="openPanel('move')">
-                <Icon name="right" /><span>{{ quickServerTile ? t('Move on Home') : t('Move') }}</span>
+                <Icon name="move" /><span>{{ quickServerTile ? t('Move on Home') : t('Move') }}</span>
               </button>
               <button v-if="quickServerTile" @click="editServerAddress(quickId === siloTile.id ? 'silo' : 'romm')">
                 <Icon name="edit" /><span>{{ t('Change server address') }}</span>
@@ -2159,14 +2185,14 @@ onUnmounted(() => {
                 <template v-if="settingsRoute === 'system'"
                   ><h3>{{ t('Startup and system') }}</h3>
                   <label class="setting-row"
-                    ><span>{{ t('Start in full screen') }}</span
+                    ><Icon name="monitor" /><span>{{ t('Start in full screen') }}</span
                     ><input
                       v-model="config.settings.fullscreen"
                       type="checkbox"
                       role="switch"
                       @change="persist" /></label
                   ><label class="setting-row"
-                    ><span
+                    ><Icon name="power" /><span
                       >{{ t('Start with Windows') }}<small
                         >{{ t('When you sign in.') }}</small
                       ></span
@@ -2177,35 +2203,9 @@ onUnmounted(() => {
                       role="switch"
                       @change="persist" /></label
                   ></template>
-                <template v-if="settingsRoute === 'display'">
-                  <label class="display-preview">
-                    <img :src="`/art/${config.settings.generalAmbiance}.webp`" alt="" />
-                    <span class="display-caption">
-                      <span class="display-label"><Icon name="monitor" :size="19" />{{ t('Preferred display') }}</span>
-                      <strong>{{ preferredMonitor?.name ?? t('Primary display') }}</strong>
-                      <small>{{ config.settings.monitor && !preferredMonitor ? t('Saved display unavailable') : t('Uses the primary display when the TV is unavailable.') }}</small>
-                    </span>
-                    <span class="display-change">{{ t('Change') }}<Icon name="down" :size="16" /></span>
-                    <select v-model="config.settings.monitor" :aria-label="t('Preferred display')" @change="persist">
-                      <option :value="null">{{ t('Primary display') }}</option>
-                      <option v-if="config.settings.monitor && !preferredMonitor" :value="config.settings.monitor">{{ t('Saved display unavailable') }}</option>
-                      <option v-for="m in monitorList" :key="m.id" :value="m.id">{{ m.name }}</option>
-                    </select>
-                  </label>
-                  <div class="display-options">
-                    <label class="setting-row">
-                      <Icon name="grid" /><span>{{ t('Interface size') }}</span>
-                      <input v-model.number="config.settings.scale" :aria-label="t('Interface size')" type="range" min="0.8" max="1.4" step="0.1" @change="persist" />
-                      <output>{{ Math.round(config.settings.scale * 100) }}%</output>
-                    </label>
-                    <label class="setting-row">
-                      <Icon name="globe" /><span>{{ t('Language') }}</span>
-                      <select v-model="config.settings.locale" :aria-label="t('Language')" @change="setLocale(config.settings.locale as Locale); persist()">
-                        <option v-for="language in languageOptions" :key="language.value" :value="language.value">{{ language.label }}</option>
-                      </select>
-                    </label>
-                  </div>
-                </template>
+                <AppearanceSettings v-if="settingsRoute === 'display' || settingsRoute === 'ambience'"
+                  :page="settingsRoute" :settings="config.settings" :monitors="monitorList" :reduced-motion="osReducedMotion"
+                  @save="persist" @color="selectColor" @room="selectGeneralAmbiance" @choose="choiceTarget = $event" />
                 <div v-if="settingsRoute === 'system'" class="system-actions"><button class="small-button" @click="run(t('Return to Windows'), api.desktop)"><Icon name="monitor" :size="20" />{{ t('Return to the Windows desktop') }}</button><button class="small-button" @click="openPanel('power')"><Icon name="power" :size="20" />{{ t('Power') }}</button></div>
                 <template v-if="settingsRoute === 'services'">
                   <div class="manage-app">
@@ -2240,9 +2240,9 @@ onUnmounted(() => {
                       "
                     >
                       <Icon name="plus" :size="18" />{{ t('Add') }} </button>
+                    <label class="library-sort">{{ t('Sort') }}<select v-model="config.settings.library.sort" @change="persist"><option value="custom">{{ t('My order') }}</option><option value="name">{{ t('Name A–Z') }}</option><option value="category">{{ t('Category') }}</option></select></label>
                   </div>
                   <RemovalNotice v-if="removedApp" :name="removedApp.app.name" :busy="restoreBusy" :error="restoreError" @restore="restoreRemovedApp" @dismiss="dismissRemoval" />
-                  <label class="library-sort">{{ t('Sort') }}<select v-model="config.settings.library.sort" @change="persist"><option value="custom">{{ t('My order') }}</option><option value="name">{{ t('Name A–Z') }}</option><option value="category">{{ t('Category') }}</option></select></label>
                   <p v-if="!config.apps.length" class="muted"> {{ t('No apps added yet.') }} </p>
                   <div
                     v-for="(a, i) in config.apps"
@@ -2326,6 +2326,7 @@ onUnmounted(() => {
                       ></span
                     ><input
                       v-model.number="config.settings.holdMs"
+                      :style="{ '--fill': (config.settings.holdMs - 600) / 3400 * 100 + '%' }"
                       type="range"
                       min="600"
                       max="4000"
@@ -2341,6 +2342,7 @@ onUnmounted(() => {
                       ></span
                     ><input
                       v-model.number="config.settings.deadzone"
+                      :style="{ '--fill': (config.settings.deadzone - 0.1) / 0.4 * 100 + '%' }"
                       type="range"
                       min="0.1"
                       max="0.5"
@@ -2358,60 +2360,9 @@ onUnmounted(() => {
                   <ControllerTester v-if="showControllerTest" :snapshot="controllerSnapshot" :controller-name="controller" :testing="controllerTesting" :native="native" :deadzone="config.settings.deadzone" @toggle="toggleControllerTest" @deadzone="setDeadzone" />
                   <button class="disclosure-button" :aria-expanded="controllerHelp" @click="controllerHelp = !controllerHelp">{{ t('Xbox / Steam Input troubleshooting') }}<Icon :name="controllerHelp ? 'up' : 'down'" :size="18" /></button>
                   <div v-if="controllerHelp"><XboxHomeSettings :native="native" /><p class="note"> {{ t('Steam Input may intercept these buttons. Disable its Desktop Layout or choose another combination.') }} </p></div></template>
-                <template v-if="settingsRoute === 'ambience'">
-                  <h3 class="settings-subheading">{{ t('Ambience') }}</h3>
-                  <section class="selector-palette" aria-labelledby="selector-color-title">
-                    <h4 id="selector-color-title">{{ t('Selector color') }}</h4>
-                    <div class="selector-presets" role="group" aria-labelledby="selector-color-title">
-                      <button v-for="(preset, id) in selectorColors" :key="id"
-                        :aria-pressed="config.settings.selectorColor === id" @click="selectColor(id)">
-                        <span class="selector-swatch" :style="{ backgroundColor: preset.color }" aria-hidden="true">
-                          <Icon v-if="config.settings.selectorColor === id" name="check" :size="18" />
-                        </span>
-                        {{ t(preset.label) }}
-                      </button>
-                    </div>
-                  </section>
-                  <h4 class="ambience-section-title">{{ t('General ambiences') }}</h4>
-                  <div class="ambiance-gallery" role="group" :aria-label="t('General ambiences')">
-                    <button v-for="ambiance in generalAmbiances" :key="ambiance.id"
-                      class="ambiance-choice" :aria-label="ambiance.name" :title="ambiance.description"
-                      :aria-pressed="config.settings.generalAmbiance === ambiance.id"
-                      @click="selectGeneralAmbiance(ambiance.id)">
-                      <img :src="`/art/${ambiance.id}-card.webp`" alt="" loading="lazy" />
-                      <span>{{ ambiance.name }}</span>
-                      <Icon v-if="config.settings.generalAmbiance === ambiance.id" name="check" :size="18" />
-                    </button>
-                  </div>
-                  <p class="ambiance-choice-hint">{{ t('Choose an ambience to use everywhere, or enable per-app backgrounds below.') }}</p>
-                  <div class="ambiance-preview" :aria-label="t('Background preview')">
-                    <img :src="heroBg" alt="" />
-                    <span>{{ t('Preview background') }}</span>
-                  </div>
-                  <label class="setting-row">
-                    <span>{{ t('Per-app background') }}<small>{{ t('Each app has its own atmosphere. Home keeps your general ambience.') }}</small></span>
-                    <input v-model="config.settings.dynamicBackground" type="checkbox" role="switch" @change="persist" />
-                  </label>
-                  <label class="setting-row">
-                    <span>{{ t('Background brightness') }}<small>{{ Math.round(config.settings.backgroundBrightness * 100) }} %</small></span>
-                    <input v-model.number="config.settings.backgroundBrightness" type="range" min="0.3" max="1" step="0.05" @change="persist" />
-                  </label>
-                  <label class="setting-row">
-                    <span>{{ t('Background blur') }}<small>{{ config.settings.backgroundBlur === 0 ? t('None') : config.settings.backgroundBlur + ' px' }}</small></span>
-                    <input v-model.number="config.settings.backgroundBlur" type="range" min="0" max="12" step="1" @change="persist" />
-                  </label>
-                  <label class="setting-row"
-                    ><span>{{ t('Animations') }}<small>{{ osReducedMotion ? t('Reduced according to your system preferences.') : t('Transitions between cards and backgrounds.') }}</small></span
-                    ><input
-                      v-model="config.settings.motion"
-                      type="checkbox"
-                      role="switch"
-                      @change="persist" /></label
-                  >
-                </template>
                 <template v-if="settingsRoute === 'sound'">
                   <label class="setting-row"
-                    ><span>{{ t('Navigation sounds') }}</span
+                    ><Icon name="volume" /><span>{{ t('Navigation sounds') }}</span
                     ><input
                       v-model="config.settings.sound"
                       type="checkbox"
@@ -2419,10 +2370,10 @@ onUnmounted(() => {
                       @change="queueSave({ navigationSoundUpdate: true })"
                   /></label>
                   <label class="setting-row">
-                    <span>{{ t('Sound volume') }}<small>{{ Math.round(config.settings.soundVolume * 100) }} {{ t('% · Canapey sounds only.') }}</small></span>
-                    <input v-model.number="config.settings.soundVolume" :disabled="!config.settings.sound" type="range" min="0" max="1" step="0.05" @change="persist(); sound()" />
+                    <Icon name="adjust" /><span>{{ t('Sound volume') }}<small>{{ Math.round(config.settings.soundVolume * 100) }} {{ t('% · Canapey sounds only.') }}</small></span>
+                    <input v-model.number="config.settings.soundVolume" :style="{ '--fill': config.settings.soundVolume * 100 + '%' }" :disabled="!config.settings.sound" type="range" min="0" max="1" step="0.05" @change="persist(); sound()" />
                   </label>
-                  <button class="small-button ambiance-sound-test" :disabled="!config.settings.sound || config.settings.soundVolume === 0" @click="sound">{{ t('Preview sound') }}</button>
+                  <button class="small-button ambiance-sound-test" :disabled="!config.settings.sound || config.settings.soundVolume === 0" @click="sound"><Icon name="play" :size="18" />{{ t('Preview sound') }}</button>
                 </template>
                 <template v-if="settingsRoute === 'updates'"
                   ><div class="version-art">
@@ -2544,6 +2495,7 @@ onUnmounted(() => {
                 <AppCard
                   inert
                   :name="editing.name"
+                  :favorite="editing.favorite"
                   :theme="editing.theme"
                   :icon="api.imageUrl(editing.icon)"
                   :target="editing.target"
@@ -2554,33 +2506,37 @@ onUnmounted(() => {
                   selected
                 />
                 <div class="image-actions">
-                  <button class="small-button" @click="imagePick('card')"> {{ t('Card image') }}</button
+                  <button class="small-button" @click="imagePick('card')"><Icon name="images" :size="20" />{{ t('Card image') }}</button
                   ><button
                     class="small-button"
                     @click="imagePick('background')"
-                  > {{ t('Background') }}</button
+                  ><Icon name="ambiance" :size="20" />{{ t('Background') }}</button
                   ><button
                     class="text-button"
                     @click="
                       editing.card = null;
                       editing.background = null;
                     "
-                  > {{ t('Original artwork') }} </button>
+                  ><Icon name="restart" :size="18" />{{ t('Original artwork') }}</button>
                 </div>
               </div>
               <div class="edit-fields">
-                <label
-                  >{{ t('Name') }}<input
-                    v-model="editing.name" data-name-editor
-                    :aria-label="t('Name')"
-                    maxlength="100" /></label
-                ><button
-                  class="small-button"
-                  :aria-label="t('Name keyboard')"
-                  @click="keyboardFor('input[data-name-editor]')"
-                > {{ t('Keyboard') }}</button
-                ><label>{{ t('Category') }}<select v-model="editingCategory"><option value="auto">{{ t('Automatic ({0})', [categories[categoryFor(editing, { ...config.settings.library, categories: {} })]]) }}</option><option v-for="(label, key) in categories" :key="key" :value="key">{{ label }}</option></select></label><label
-                  >{{ t('Ambience') }}<select v-model="editing.theme">
+                <div class="name-field">
+                  <label>{{ t('Name') }}
+                    <input v-model="editing.name" data-name-editor :aria-label="t('Name')" maxlength="100" />
+                  </label>
+                  <button class="small-button" :aria-label="t('Name keyboard')" :title="t('Keyboard')" @click="keyboardFor('input[data-name-editor]')">
+                    <Icon name="keyboard" /><span>{{ t('Keyboard') }}</span>
+                  </button>
+                </div>
+                <div class="card-choices">
+                  <label>{{ t('Category') }}
+                    <select v-model="editingCategory">
+                      <option value="auto">{{ t('Automatic ({0})', [categories[categoryFor(editing, { ...config.settings.library, categories: {} })]]) }}</option>
+                      <option v-for="(label, key) in categories" :key="key" :value="key">{{ label }}</option>
+                    </select>
+                  </label>
+                  <label>{{ t('Ambience') }}<select v-model="editing.theme">
                     <option
                       v-for="theme in [
                         'home',
@@ -2598,9 +2554,9 @@ onUnmounted(() => {
                     >
                       {{ theme === "home" ? t('General ambience') : theme === "silo" ? t('Silo · Streaming') : theme === "launchbox" ? t('LaunchBox · Arcade') : theme }}
                     </option>
-                  </select></label
-                ><label
-                  >{{ t('Target') }}<input
+                  </select></label>
+                </div>
+                <label>{{ t('Target') }}<input
                     v-model="editing.target.value"
                     spellcheck="false" /></label
                 ><template
@@ -2674,7 +2630,7 @@ onUnmounted(() => {
               >
                 <Icon name="restart" /><span>{{ t('Restart') }}</span
                 ><Icon name="right" :size="18" /></button
-              ><button
+              ><button class="destructive"
                 @click="
                   confirm(
                     t('Shut down the PC?'),
@@ -2749,7 +2705,7 @@ onUnmounted(() => {
               </button>
             </div></template
           >
-          <div v-if="panel !== 'add'" class="panel-footer" aria-live="polite">
+          <div v-if="panel !== 'add' && panel !== 'quick' && panel !== 'move'" class="panel-footer" aria-live="polite">
             <span v-if="controllerTesting"
               >{{ t('Hold') }} {{ inputLabels.backName }} {{ t('1.2 s: stop test · Esc on keyboard') }}</span
             >
@@ -2762,8 +2718,11 @@ onUnmounted(() => {
                   ? t('Typing · Enter to finish · Shift+Enter for a new line')
                   : t('Arrows to adjust · OK to finish')
               }}</span
-              ><span v-else-if="panel === 'audio'"
-                >{{ t('↑ ↓ Navigate · ← → Volume ·') }} {{ inputLabels.acceptName }} {{ t('Choose') }}</span
+              ><span v-else-if="panel === 'audio'">{{
+                volumeFocused
+                  ? t(audioState?.muted ? '← → Volume · {0} Unmute' : '← → Volume · {0} Mute', [inputLabels.acceptName])
+                  : t('Navigate · {0} Choose', [inputLabels.acceptName])
+              }}</span
               ><span v-else-if="panel === 'settings'">{{ settingsIndex ? t('↑ ↓ Browse · {0} Open', [inputLabels.acceptName]) : t('↑ ↓ Navigate · ← → Adjust · {0} Choose', [inputLabels.acceptName]) }}</span><span v-else>{{
                 controller
                   ? t('D-pad: navigate · {0}: OK', [inputLabels.acceptName])
