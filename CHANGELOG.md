@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1 — 2026-12-22
+
+- Fix the settings save error when opening **Services**. Silo and RomM now distinguish a saved server address from a verified connection. Press Home after signing in to check the result.
+- Load **Movie Match** from the active Silo profile using the current catalog API. If sign-in is needed, open the saved server, choose a profile and press Home to retry automatically.
+- Show **Reconnect YouTube** when YouTube needs a cookie choice before loading watch history.
+- Improve iPhone reconnection after a restart by preferring the same port and handling Companion replies that previously interrupted a session. **Settings → iPhone** now shows the latest connection attempt and its outcome. Existing pairings are preserved.
+
 ## 0.15.0 — 2026-12-21
 
 - Browse the twelve Settings pages in a new Classic sidebar with color-coded icons. Preview the five ambiences, adjust brightness and blur, pick a focus color and choose your preferred display.
