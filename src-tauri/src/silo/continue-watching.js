@@ -1,4 +1,4 @@
-// Read the active Silo profile inside its own window. Only card data leaves this origin.
+// Read the active Silo profile inside its own window. Never export session headers.
 (() => {
   const request = window.fetch.bind(window);
   let session;
@@ -15,7 +15,8 @@
       if (id && id === profile() && headers.has('Authorization')) {
         // Forward only Silo's authentication and profile headers on our same-origin reads.
         const scoped = new Headers();
-        for (const name of ['Authorization', 'X-Profile-Id', 'X-Profile-Token', 'X-Silo-Client-Family']) {
+        for (const name of ['Authorization', 'X-Profile-Id', 'X-Profile-Token', 'X-Silo-Client-Family',
+          'X-Silo-Device-Id', 'X-Silo-Device-Name', 'X-Silo-Device-Platform']) {
           if (headers.has(name)) scoped.set(name, headers.get(name));
         }
         session = { id, headers: scoped, epoch: localStorage.getItem('silo-profile-epoch') };
@@ -48,17 +49,55 @@
 
   function reader(timeout) {
     const active = session;
-    const current = () => active && profile() === active.id &&
+    const current = () => active && session.id === active.id && session.epoch === active.epoch && profile() === active.id &&
       active.epoch === localStorage.getItem('silo-profile-epoch') && localStorage.getItem('refresh_token');
     if (!current()) return null;
     const signal = AbortSignal.timeout(timeout);
-    const read = async path => {
-      const response = await request(path, { headers: active.headers, redirect: 'error', signal, cache: 'no-store' });
-      if (!response.ok) throw Error('Silo row unavailable');
+    const read = async (path, body) => {
+      if (!current()) throw Error('Profile changed');
+      const headers = new Headers(session.headers);
+      if (body) headers.set('Content-Type', 'application/json');
+      const response = await request(path, {
+        method: body ? 'POST' : 'GET', body: body && JSON.stringify(body),
+        headers, redirect: 'error', signal, cache: 'no-store',
+      });
+      if (!response.ok) throw Object.assign(Error('Silo unavailable'), { status: response.status });
       return response.json();
     };
-    return { current, signal, read, id: active.id, epoch: active.epoch };
+    let legacy = false;
+    async function page(limit, cursor) {
+      // Keep the cursor on the same API for the entire read.
+      if (!legacy) {
+        try {
+          return await read('/api/v2/catalog/query', {
+            source: 'query', type: 'movie', match: 'all', groups: [], limit, skip_total: true, cursor,
+          });
+        } catch (error) {
+          if (cursor || ![404, 405, 501].includes(error.status)) throw error;
+          legacy = true;
+        }
+      }
+      const params = new URLSearchParams({ type: 'movie', limit: String(limit), skip_total: 'true', sort: 'random' });
+      if (cursor) params.set('cursor', cursor);
+      return read('/api/v2/catalog?' + params);
+    }
+    return { current, signal, read, page, id: active.id, epoch: active.epoch };
   }
+
+  function failure(error) {
+    if (error.status === 401 || error.status === 403) return 'sign-in';
+    return error.name === 'TimeoutError' ? 'timeout' : 'unavailable';
+  }
+
+  window.canapeySiloStatus = async function () {
+    const source = reader(6500);
+    if (!source) return null;
+    try {
+      const result = await source.page(1);
+      if (!source.current()) return null;
+      return Array.isArray(result.items) ? 'connected' : 'unavailable';
+    } catch (error) { return failure(error); }
+  };
 
   let catalogue;
   window.canapeyMovies = async function (selection) {
@@ -69,9 +108,9 @@
       const movies = new Map();
       let cursor;
       for (let page = 0; page < 10; page++) {
-        const params = new URLSearchParams({ type: 'movie', limit: '100', skip_total: 'true', sort: 'random' });
-        if (cursor) params.set('cursor', cursor);
-        const result = await read('/api/v2/catalog?' + params);
+        let result;
+        try { result = await source.page(100, cursor); }
+        catch (error) { return { error: failure(error) }; }
         if (!current()) return null;
         for (const item of result.items) {
           if (item.type !== 'movie' || !item.title || !item.content_id || item.user_state?.not_interested) continue;

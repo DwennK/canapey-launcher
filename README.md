@@ -116,6 +116,8 @@ The current source uses English throughout. First-launch system-language detecti
 
 WebView2 is required and is usually present on Windows 11. The bundled bootstrapper needs internet access if it must install WebView2. Once installed, Canapey's home screen works offline.
 
+In **Settings → Services**, choose Silo or RomM, save the server address and sign in inside the window that opens. Select a profile in Silo. Press Home to return to Services and check the result. **Connected** confirms that Canapey could read the Silo movie catalog or verify the current RomM account. **Server saved** means the address is stored and the session has yet to be verified. Each service uses a separate browser profile on this PC.
+
 Open **RomM** on Home and confirm your server URL on first use. Use HTTPS for a remote server so WebView2 can expose your gamepad. Sign in to RomM, select a compatible game and choose **Play**. Home returns to Canapey; reopen the tile to return to the same window. Hold the tile’s confirm button and choose **Change server address** to switch servers.
 
 In **Add apps**, Windows finds installed apps automatically. Select one or more, then choose **Add**. **Choose file…** includes a portable executable or a Windows shortcut in the same selection. **Discovery options** lets you refresh the list or show detected system tools. With a remote, press Right on a selected row to reach Add. The browser preview offers sample cards saved only in that browser.

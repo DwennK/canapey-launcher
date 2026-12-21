@@ -171,3 +171,48 @@ fn unavailable(app: AppHandle, service: Service, hwnd: isize) {
         );
     }
 }
+
+// Await a fixed same-origin read without granting remote content access to launcher IPC.
+pub(crate) async fn read_service(
+    window: &tauri::WebviewWindow,
+    url: &Url,
+    call: &str,
+) -> Result<serde_json::Value, String> {
+    use ::windows::core::{w, HSTRING};
+    let origin = serde_json::to_string(&url.origin().ascii_serialization()).unwrap();
+    let params = serde_json::json!({
+        "expression": format!("location.origin === {origin} ? ({call} ?? null) : null"),
+        "awaitPromise": true, "returnByValue": true
+    });
+    let (send, mut receive) = tokio::sync::mpsc::unbounded_channel();
+    window
+        .with_webview(move |view| unsafe {
+            let complete = send.clone();
+            let callback = webview2_com::CallDevToolsProtocolMethodCompletedHandler::create(
+                Box::new(move |status, json| {
+                    let _ = complete.send(status.map(|_| json).map_err(|e| e.to_string()));
+                    Ok(())
+                }),
+            );
+            let result = view.controller().CoreWebView2().and_then(|core| {
+                core.CallDevToolsProtocolMethod(
+                    w!("Runtime.evaluate"),
+                    &HSTRING::from(params.to_string()),
+                    &callback,
+                )
+            });
+            if let Err(error) = result {
+                let _ = send.send(Err(error.to_string()));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let json = tokio::time::timeout(std::time::Duration::from_secs(21), receive.recv())
+        .await
+        .map_err(|_| "Service read timed out.")?
+        .ok_or("Service window closed.")??;
+    let mut response: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    if response.get("exceptionDetails").is_some() {
+        return Err("Service unavailable.".into());
+    }
+    Ok(response["result"]["value"].take())
+}

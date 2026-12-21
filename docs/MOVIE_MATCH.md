@@ -4,6 +4,8 @@ Sign into Silo and select the profile whose library everyone can see. Open **Mov
 
 ## Hosting
 
+In **Settings → Services**, select Silo, save the address and sign in inside Canapey. Press Home after choosing a profile. **Connected** means the active profile can read the movie catalog, even when it has no unfinished videos. If Movie Match asks you to sign in, **Open Silo** uses the saved address and Home retries Movie Match automatically.
+
 1. Have 2–8 people scan the TV code, pick an avatar and enter a nickname. Keep the same browser tab to resume after locking the phone.
 2. Choose a mode on the TV. Each person can skip the preferences or pick a mood and tap genres to cycle through preferred, excluded and neutral. Maximum length and finish time apply to the entire group. Finish time uses the PC clock at selection time and assumes immediate playback. Watched history belongs to the active Silo profile.
 3. When everyone is ready, press OK on **Start voting**. The TV displays overall progress. To recover a seat, reopen the same tab. Removing a disconnected player mid-round resets voting. Back asks before ending an active session.

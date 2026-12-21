@@ -27,6 +27,7 @@ pub struct Card {
 pub enum History {
     Ready { cards: Vec<Card> },
     Busy,
+    ConsentRequired,
     SignedOut,
     Unavailable,
 }

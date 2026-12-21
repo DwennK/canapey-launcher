@@ -109,15 +109,17 @@ mod tests {
     }
 
     #[test]
-    fn tv_tab_survives_save_and_reload() {
+    fn settings_tabs_survive_save_and_reload() {
         let directory = tempfile::tempdir().unwrap();
         let store = ConfigStore::new(directory.path().into());
         let mut config = Config::default();
-        config.settings.last_settings_tab = "tv".into();
-        store.save(&config).unwrap();
-        let (restored, warning) = store.load();
-        assert!(warning.is_none());
-        assert_eq!(restored.settings.last_settings_tab, "tv");
+        for tab in ["tv", "services"] {
+            config.settings.last_settings_tab = tab.into();
+            store.save(&config).unwrap();
+            let (restored, warning) = store.load();
+            assert!(warning.is_none());
+            assert_eq!(restored.settings.last_settings_tab, tab);
+        }
     }
 
     #[test]

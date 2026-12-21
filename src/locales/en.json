@@ -849,6 +849,7 @@
   "Refreshing YouTube history…": "Refreshing YouTube history…",
   "Sign in to YouTube to show your history.": "Sign in to YouTube to show your history.",
   "YouTube history is temporarily unavailable.": "YouTube history is temporarily unavailable.",
+  "Reconnect YouTube to review your cookie choices and sign in.": "Reconnect YouTube to review your cookie choices and sign in.",
   "Last updated {0}": "Last updated {0}",
   "Waiting for YouTube history.": "Waiting for YouTube history.",
   "Close the YouTube sign-in window to sync.": "Close the YouTube sign-in window to sync.",
@@ -991,5 +992,18 @@
   "Choose an output": "Choose an output",
   "← → Volume · {0} Mute": "← → Volume · {0} Mute",
   "← → Volume · {0} Unmute": "← → Volume · {0} Unmute",
-  "Navigate · {0} Choose": "Navigate · {0} Choose"
+  "Navigate · {0} Choose": "Navigate · {0} Choose",
+  "Set up a server": "Set up a server",
+  "Checking {0}…": "Checking {0}…",
+  "Connected · {0}": "Connected · {0}",
+  "Sign in and choose a profile · {0}": "Sign in and choose a profile · {0}",
+  "Sign in · {0}": "Sign in · {0}",
+  "Could not verify connection · {0}": "Could not verify connection · {0}",
+  "Server saved · Open to verify · {0}": "Server saved · Open to verify · {0}",
+  "Sign in to Silo and choose a profile. Press Home to return. Canapey uses this profile for Movie Match and Continue watching.": "Sign in to Silo and choose a profile. Press Home to return. Canapey uses this profile for Movie Match and Continue watching.",
+  "Sign in to RomM to play games. Press Home to return. Canapey keeps your RomM session on this PC.": "Sign in to RomM to play games. Press Home to return. Canapey keeps your RomM session on this PC.",
+  "Save and open Silo": "Save and open Silo",
+  "Save and open RomM": "Save and open RomM",
+  "Sign in to Silo, choose a profile, then press Home to retry automatically.": "Sign in to Silo, choose a profile, then press Home to retry automatically.",
+  "Silo took too long to load the catalog. Try again.": "Silo took too long to load the catalog. Try again."
 }

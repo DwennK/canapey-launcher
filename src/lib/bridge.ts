@@ -167,6 +167,10 @@ export const openSilo = (server: string, card?: Pick<SiloCard,'id'|'type'>): Pro
 export const openRomM = (server: string): Promise<void> =>
   native ? invoke('open_romm', { server }) : unavailable();
 
+export type ServiceStatus = 'saved' | 'pending' | 'connected' | 'sign-in' | 'unavailable';
+export const serviceStatus = (service: 'silo' | 'romm', server: string): Promise<ServiceStatus> =>
+  native ? invoke('service_status', { service, server }) : Promise.resolve('saved');
+
 export async function siloContinueWatching(server: string): Promise<SiloCard[] | null> {
   if (!native) return [];
   const result = await invoke<unknown>('silo_continue_watching', { server });

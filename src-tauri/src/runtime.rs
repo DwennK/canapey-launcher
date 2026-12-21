@@ -1424,6 +1424,7 @@ pub fn run() {
             open_assist,
             crate::silo::open_silo,
             crate::hosted::open_romm,
+            crate::hosted::service_status,
             crate::silo::silo_continue_watching,
             crate::silo::silo_movies,
             crate::movie_room::desktop::start_movie_room,

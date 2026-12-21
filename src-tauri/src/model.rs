@@ -284,6 +284,7 @@ impl Config {
                 "ambience",
                 "sound",
                 "apps",
+                "services",
                 "controls",
                 "remote",
                 "iphone",

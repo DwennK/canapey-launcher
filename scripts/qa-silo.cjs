@@ -220,7 +220,7 @@ async function playback(browser, width, height) {
 
 async function checkSiloOrder(page) {
   const silo = page.getByRole('button', { name: 'Silo', exact: true });
-  const cards = page.locator('.app-card');
+  const cards = page.locator('.app-card[data-focus-key^="app:"]');
   async function remote(action, pressed = true) {
     await page.evaluate(({ action, pressed }) => qa.emit('remote-action', {
       binding: { action, button: action }, pressed,
@@ -282,6 +282,48 @@ async function checkSiloOrder(page) {
   assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('saved-config')).settings.library.sort), 'name');
 }
 
+async function checkRomMStatus(browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const expression = fs.readFileSync(require.resolve('../src-tauri/src/hosted/romm-status.js'), 'utf8');
+  try {
+    await page.route('https://games.test/', route => route.fulfill({ contentType: 'text/html', body: '<main></main>' }));
+    await page.goto('https://games.test/');
+    for (const [json, expected] of [[null, 'sign-in'], [{ id: 42, username: 'private' }, 'connected'], [{}, 'unavailable']]) {
+      await page.route('https://games.test/api/users/me', route => route.fulfill({ json }), { times: 1 });
+      assert.equal(await page.evaluate(`location.origin === "https://games.test" ? (${expression} ?? null) : null`), expected);
+    }
+  } finally { await page.close(); }
+}
+
+async function checkServices(page) {
+  await page.evaluate(() => localStorage.setItem('canapey-youtube-history-enabled', 'true'));
+  await page.reload();
+  await page.locator('.app-card:focus').waitFor();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Services', exact: true }).click();
+  await page.getByText(/Reconnect YouTube to review/).waitFor();
+  await page.getByRole('button', { name: 'Reconnect YouTube' }).click();
+  await page.getByText(/Last updated/).waitFor();
+  const silo = page.locator('[data-focus-key="services:silo"]');
+  const romm = page.locator('[data-focus-key="services:romm"]');
+  await silo.getByText(/Sign in and choose a profile/).waitFor();
+  await romm.getByText(/Server saved/).waitFor();
+  for (const [row, name] of [[silo, 'Silo'], [romm, 'RomM']]) {
+    await row.click();
+    await page.getByText(/Press Home to return/).waitFor();
+    await page.getByRole('button', { name: 'Save and open ' + name }).click();
+    await page.waitForFunction(name => qa.status[name] === 'connected', name.toLowerCase());
+    await page.evaluate(() => qa.emit('home', false));
+    await row.getByText(/Connected ·/).waitFor();
+    await row.and(page.locator(':focus')).waitFor();
+  }
+  await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('saved-config'))?.settings.lastSettingsTab === 'services');
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.SILO_QA_SHOTS) await page.screenshot({path: process.env.SILO_QA_SHOTS + '/services-' + page.viewportSize().width + '.png', animations:'disabled'});
+  await page.reload();
+  await page.locator('.app-card:focus').waitFor();
+}
+
 async function checkRomM(page) {
   const tile = page.getByRole('button', { name: 'RomM', exact: true });
   const press = async action => page.evaluate(action => qa.emit('input', action), action);
@@ -309,7 +351,7 @@ async function checkRomM(page) {
   await address.fill('https://games.test/arcade/');
   await press('down');
   // The on-screen keyboard button shares the address row.
-  const open = page.getByRole('button', {name:'Open RomM'});
+  const open = page.getByRole('button', {name:'Save and open RomM'});
   if (!await open.evaluate(el => el === document.activeElement)) await press('down');
   await open.and(page.locator(':focus')).waitFor();
   await confirm();
@@ -343,6 +385,8 @@ async function launcher(browser, url, width, height) {
         events = new Map();
       window.qa = {
         calls: [],
+        status: { silo: 'sign-in', romm: 'saved' },
+        youtubeConnected: false,
         cards: [],
         resumed: [],
         rommCalls: [],
@@ -372,11 +416,16 @@ async function launcher(browser, url, width, height) {
             return args.handler;
           }
           if (cmd === 'silo_continue_watching') return window.qa.cards;
+          if (cmd === 'youtube_history') return window.qa.youtubeConnected ? { state: 'ready', cards: [] } : { state: 'consent-required' };
+          if (cmd === 'connect_youtube') { window.qa.youtubeConnected = true; return; }
+          if (cmd === 'service_status') return window.qa.status[args.service];
           if (cmd === 'open_romm') {
+            window.qa.status.romm = 'connected';
             window.qa.rommCalls.push(args.server);
             return;
           }
           if (cmd === 'open_silo') {
+            window.qa.status.silo = 'connected';
             if (args.contentId) window.qa.resumed.push(args.contentId);
             window.qa.calls.push(args.server);
             return;
@@ -503,6 +552,7 @@ async function launcher(browser, url, width, height) {
     await input.press('Enter');
     await page.waitForFunction(() => qa.calls.at(-1) === 'https://silo-new.test/');
     await page.reload();
+    await checkServices(page);
     await silo.click();
     await page.waitForFunction(() => qa.calls[0] === 'https://silo-new.test/');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -548,6 +598,7 @@ async function launcher(browser, url, width, height) {
     const browser = await chromium.launch({ channel: 'chrome', headless: true });
     try {
       await navigation(browser);
+      await checkRomMStatus(browser);
       for (const [w, h] of [
         [1440, 900],
         [390, 844],

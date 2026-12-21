@@ -5,6 +5,8 @@ use tauri::{AppHandle, Manager, Url};
 mod windows;
 #[cfg(windows)]
 pub use windows::mute_game;
+#[cfg(windows)]
+pub(crate) use windows::read_service;
 
 #[derive(Clone, Copy)]
 pub enum Service {
@@ -66,6 +68,44 @@ pub async fn window_for(
     }
     #[cfg(not(windows))]
     Err("Hosted apps require Windows.".into())
+}
+
+#[tauri::command]
+pub async fn service_status(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+    service: String,
+    server: String,
+) -> Result<String, String> {
+    if window.label() != "main" {
+        return Err("Check services from Canapey.".into());
+    }
+    let url = crate::silo_policy::address(&server)?;
+    let (service, call) = match service.as_str() {
+        "silo" => (Service::Silo, "window.canapeySiloStatus?.()"),
+        "romm" => (Service::RomM, include_str!("hosted/romm-status.js")),
+        _ => return Err("Unknown service.".into()),
+    };
+    // Checking Settings must never replace a running game or open a new window.
+    let Some(view) = app.get_webview_window(service.label()) else {
+        return Ok("saved".into());
+    };
+    #[cfg(windows)]
+    {
+        let result = read_service(&view, &url, call).await?;
+        Ok(match result.as_str() {
+            Some("connected") => "connected",
+            Some("sign-in") => "sign-in",
+            None if result.is_null() => "pending",
+            _ => "unavailable",
+        }
+        .into())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (view, url, call);
+        Err("Hosted apps require Windows.".into())
+    }
 }
 
 #[tauri::command]

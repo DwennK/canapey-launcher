@@ -8,6 +8,7 @@ import { removeLibraryApp, restoreLibraryApp, type RemovedApp } from "./lib/libr
 import SiloRow from './components/SiloRow.vue';
 import ContinueRow from './components/ContinueRow.vue';
 import { useYouTubeHistory } from './lib/youtube-history';
+import { useServices, type ServerApp } from './lib/services';
 import RemovalNotice from "./components/RemovalNotice.vue";
 import { appDescription } from './lib/app-identity';
 import { isVacuumTube, registerYouTube } from './lib/youtube';
@@ -21,18 +22,21 @@ function closeMovie() {
 }
 function setupMovie() {
   movieOpen.value = false;
-  void showServerSettings('silo');
+  loadServerAddress('silo');
+  setupForMovie = true;
+  if (serverAddress.value) void openServer('silo');
+  else void configureServer('silo');
 }
 const YouTubeSetup = defineAsyncComponent(() => import('./components/YouTubeSetup.vue'));
 const siloTile: Tile = { id: 'catalog-silo', name: 'Silo', theme: 'silo' };
 const rommTile: Tile = { id: 'catalog-romm', name: 'RomM', theme: 'launchbox' };
-type ServerApp = 'silo' | 'romm';
 const serverServices = [
-  { id: 'silo', name: 'Silo', label: 'Silo server address', icon: 'monitor' },
-  { id: 'romm', name: 'RomM', label: 'RomM server address', icon: 'controller' },
+  { id: 'silo', name: 'Silo', icon: 'monitor' },
+  { id: 'romm', name: 'RomM', icon: 'controller' },
 ] as const;
-const serverKey = (app: ServerApp) => `canapey-${app}-server`;
-const savedServer = (app: ServerApp) => localStorage.getItem(serverKey(app)) ?? '';
+const services = useServices();
+let setupForMovie = false;
+let serviceReturn: 'movie' | 'settings' | undefined;
 const serverApp = ref<ServerApp>('silo');
 const serverAddress = ref('');
 const serverError = ref('');
@@ -52,6 +56,7 @@ const youtubeItems = computed(() => youtubeHistory.value.map(card => ({
 })));
 const youtubeStatus = computed(() => {
   if (youtubeLoading.value) return t('Refreshing YouTube history…');
+  if (youtubeState.value === 'consent-required') return t('Reconnect YouTube to review your cookie choices and sign in.');
   if (youtubeState.value === 'signed-out') return t('Sign in to YouTube to show your history.');
   if (youtubeState.value === 'unavailable') return t('YouTube history is temporarily unavailable.');
   if (youtubeState.value === 'busy') return t('Close the YouTube sign-in window to sync.');
@@ -78,7 +83,7 @@ function belowSilo(from: HTMLElement) {
 function aboveYouTube() {
   if (!siloRow.value?.enter(document.activeElement)) focusTopApps();
 }
-const siloServer = ref(savedServer('silo'));
+const siloServer = computed(() => services.addresses.silo);
 
 async function configureServer(app: ServerApp, error = '', editAddress = !error) {
   serverApp.value = app;
@@ -89,7 +94,8 @@ async function configureServer(app: ServerApp, error = '', editAddress = !error)
   focusElement(panelRoot.value?.querySelector<HTMLElement>('[data-server-primary]') ?? undefined);
 }
 function loadServerAddress(app: ServerApp) {
-  serverAddress.value = savedServer(app) || (app === 'romm' ? 'https://arcade.omegamedia.cc/' : '');
+  setupForMovie = false;
+  serverAddress.value = services.addresses[app] || (app === 'romm' ? 'https://arcade.omegamedia.cc/' : '');
 }
 async function editServerAddress(app: ServerApp) {
   await closePanel();
@@ -100,6 +106,7 @@ async function showServerSettings(app: ServerApp) {
   await configureServer(app);
 }
 function resumeSilo(card: api.SiloCard) {
+  setupForMovie = false;
   serverAddress.value = siloServer.value;
   void openServer('silo', card);
 }
@@ -122,13 +129,14 @@ async function openServer(app: ServerApp, card?: api.SiloCard) {
   }
   serverOpening.value = true;
   try {
-    localStorage.setItem(serverKey(app), url.href);
     serverAddress.value = url.href;
-    if (app === 'silo') siloServer.value = url.href;
     if (panel.value === app) await closePanel();
+    serviceReturn = setupForMovie ? 'movie' : panel.value === 'settings' ? 'settings' : undefined;
     if (app === 'silo') await api.openSilo(url.href, card);
     else await api.openRomM(url.href);
+    services.save(app, url.href);
   } catch (error) {
+    serviceReturn = undefined;
     await configureServer(app, native.value ? serverFailure(app) : String(error instanceof Error ? error.message : error));
   } finally { serverOpening.value = false; }
 }
@@ -136,6 +144,8 @@ function serverFailure(app: ServerApp) {
   return app === 'silo' ? t('Could not open your Silo server.') : t('Could not open your RomM server.');
 }
 function serverUnavailable(app: ServerApp) {
+  serviceReturn = undefined;
+  if (app === 'silo' && movieOpen.value) movieOpen.value = false;
   loadServerAddress(app);
   void configureServer(app, serverFailure(app));
 }
@@ -437,6 +447,12 @@ const discoveredApps = ref<AppEntry[] | null>(null);
 const importQuery = ref('');
 const appPicker = ref<InstanceType<typeof AddApps>>();
 const settingsRoute = ref<SettingsPage>('display');
+function checkServices() {
+  for (const { id } of serverServices) void services.check(id);
+}
+watch([panel, settingsRoute], ([current, route]) => {
+  if (current === 'settings' && route === 'services' && !serverOpening.value) checkServices();
+});
 const settingsIndex = ref(true);
 const settingsMenu = ref<InstanceType<typeof SettingsMenu>>();
 const linkedFrom = ref<SettingsPage | null>(null);
@@ -1009,7 +1025,7 @@ async function activate(tile = current.value, youtubeChecked = false) {
   if (tile.id === siloTile.id || tile.id === rommTile.id) {
     const app = tile.id === siloTile.id ? 'silo' : 'romm';
     loadServerAddress(app);
-    if (!savedServer(app)) await configureServer(app);
+    if (!services.addresses[app]) await configureServer(app);
     else await openServer(app);
     return;
   }
@@ -1725,8 +1741,12 @@ onMounted(async () => {
         }
       },
       home: (preservePanel) => {
+        const destination = serviceReturn;
+        serviceReturn = undefined;
         const returningToEpisode = !panel.value && document.activeElement?.matches('.silo-episode');
-        if (!returningToEpisode && (!preservePanel || !panel.value)) dispatch("home");
+        if (destination === 'movie' && !panel.value) movieOpen.value = true;
+        else if (destination === 'settings' && panel.value === 'settings') checkServices();
+        else if (!returningToEpisode && (!preservePanel || !panel.value)) dispatch("home");
         void siloRow.value?.refresh();
         void refreshYouTube();
         clock.value = new Date();
@@ -2045,12 +2065,16 @@ onUnmounted(() => {
           <form v-if="panel === 'silo' || panel === 'romm'" class="silo-setup" @submit.prevent="openServer(serverApp)">
             <p v-if="serverError" role="alert">{{ serverError }}</p>
             <template v-if="serverEditing">
+              <small v-if="!serverError && services.addresses[serverApp] && serverAddress === services.addresses[serverApp]" role="status" :data-status="services.status[serverApp]">{{ services.description(serverApp) }}</small>
               <label :for="`${serverApp}-server`">{{ serverApp === 'silo' ? t('Silo server address') : t('RomM server address') }}</label>
               <div class="silo-address">
                 <input :id="`${serverApp}-server`" v-model="serverAddress" data-server-primary type="text" inputmode="url" :placeholder="`https://${serverApp}.example.org`" autocomplete="off" spellcheck="false" />
                 <button type="button" class="icon-button" :aria-label="t('On-screen keyboard')" @click="keyboardFor(`#${serverApp}-server`)"><Icon name="keyboard" /></button>
               </div>
-              <button class="primary-button" type="submit">{{ serverApp === 'silo' ? t('Open Silo') : t('Open RomM') }}</button>
+              <small>{{ serverApp === 'silo'
+                ? t('Sign in to Silo and choose a profile. Press Home to return. Canapey uses this profile for Movie Match and Continue watching.')
+                : t('Sign in to RomM to play games. Press Home to return. Canapey keeps your RomM session on this PC.') }}</small>
+              <button class="primary-button" type="submit">{{ serverApp === 'silo' ? t('Save and open Silo') : t('Save and open RomM') }}</button>
             </template>
             <template v-else>
               <button class="primary-button" data-server-primary type="submit">{{ t('Retry') }}</button>
@@ -2217,7 +2241,7 @@ onUnmounted(() => {
                     <span>{{ t('Continue watching on YouTube') }}<small>{{ t('Sign in with the YouTube channel you use on your phone and in VacuumTube. Close the sign-in window to sync up to five unfinished videos.') }}</small></span>
                   </div>
                   <div class="system-actions">
-                    <button v-if="!youtubeEnabled || youtubeState === 'signed-out' || youtubeState === 'unavailable'" class="small-button" :disabled="!native || youtubeAccountBusy" @click="changeYouTubeConnection(true)">{{ youtubeEnabled ? t('Reconnect YouTube') : t('Connect YouTube') }}</button>
+                    <button v-if="!youtubeEnabled || ['signed-out', 'consent-required', 'unavailable'].includes(youtubeState)" class="small-button" :disabled="!native || youtubeAccountBusy" @click="changeYouTubeConnection(true)">{{ youtubeEnabled ? t('Reconnect YouTube') : t('Connect YouTube') }}</button>
                     <template v-if="youtubeEnabled">
                       <button class="small-button" :disabled="youtubeAccountBusy || youtubeLoading" @click="refreshYouTube(true)"><Icon name="refresh" :size="18" />{{ t('Refresh') }}</button>
                       <button class="small-button" :disabled="youtubeAccountBusy" @click="changeYouTubeConnection(false)">{{ t('Disconnect YouTube') }}</button>
@@ -2226,7 +2250,7 @@ onUnmounted(() => {
                   </div>
                   <div v-for="server in serverServices" :key="server.id" class="manage-app">
                     <button class="manage-name" :data-focus-key="'services:' + server.id" @click="showServerSettings(server.id)">
-                      <Icon :name="server.icon" /><span>{{ server.name }}<small>{{ t(server.label) }}</small></span>
+                      <Icon :name="server.icon" /><span>{{ server.name }}<small aria-live="polite" :data-status="services.status[server.id]">{{ services.description(server.id) }}</small></span>
                     </button>
                   </div>
                 </template>

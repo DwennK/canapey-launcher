@@ -14,6 +14,9 @@ fn percent(style: &str) -> Option<f32> {
 
 pub(super) fn parse(html: &str) -> History {
     let doc = Document::from(html);
+    if doc.select("base[href='https://consent.youtube.com/'], form[action='https://consent.youtube.com/save']").exists() {
+        return History::ConsentRequired;
+    }
     if doc.select("ytd-masthead a[href*='accounts.google.com/ServiceLogin'], ytd-masthead a[href^='/signin'], ytd-browse ytd-background-promo-renderer a[href*='accounts.google.com']").exists() {
         return History::SignedOut;
     }
@@ -93,6 +96,12 @@ mod tests {
         assert_eq!(cards[0].title, "Walk & talk");
         assert_eq!(cards[1].percent, 75.0);
     }
+    #[test]
+    fn consent_requires_interaction_even_when_the_page_links_to_sign_in() {
+        let html = r#"<base href="https://consent.youtube.com/"><form action="https://consent.youtube.com/save" method="POST"></form>"#;
+        assert!(matches!(parse(html), History::ConsentRequired));
+    }
+
     #[test]
     fn distinguishes_unavailable_empty_and_signed_out() {
         assert!(matches!(parse("<ytd-app></ytd-app>"), History::Unavailable));

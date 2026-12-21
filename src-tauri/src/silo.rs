@@ -1,5 +1,5 @@
 //! Silo owns authentication and playback. Only the launcher can create this window.
-use tauri::{AppHandle, Url};
+use tauri::AppHandle;
 
 use crate::hosted::{present, window_for, Service};
 
@@ -30,7 +30,7 @@ pub async fn silo_continue_watching(
     let url = crate::silo_policy::address(&server)?;
     let window = window_for(&app, Service::Silo, &url).await?;
     #[cfg(windows)]
-    return windows::read_silo(&window, &url, None).await;
+    return crate::hosted::read_service(&window, &url, "window.canapeyContinueWatching?.()").await;
     #[cfg(not(windows))]
     {
         let _ = window;
@@ -64,7 +64,12 @@ pub async fn silo_movies(
     };
     let window = window_for(&app, Service::Silo, &url).await?;
     #[cfg(windows)]
-    return windows::read_silo(&window, &url, Some(selection)).await;
+    return crate::hosted::read_service(
+        &window,
+        &url,
+        &format!("window.canapeyMovies?.({selection})"),
+    )
+    .await;
     #[cfg(not(windows))]
     {
         let _ = (window, selection);

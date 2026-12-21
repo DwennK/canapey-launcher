@@ -113,16 +113,22 @@ async function enter() {
   game.reset();
   try {
     let result;
-    for (let i = 0; i < 5 && !disposed; i++) {
-      result = await invoke<{ token: string; movies: unknown } | null>('silo_movies', {
+    for (let i = 0; i < 10 && !disposed; i++) {
+      result = await invoke<{ token: string; movies: unknown } | { error: string } | null>('silo_movies', {
         server: props.server,
       });
       if (result) break;
       await new Promise((resolve) => setTimeout(resolve, 650));
     }
     if (disposed) return;
-    if (!result) {
-      error.value = t('Open Silo and select a profile to continue.');
+    if (!result || ('error' in result && result.error === 'sign-in')) {
+      error.value = t('Sign in to Silo, choose a profile, then press Home to retry automatically.');
+      return;
+    }
+    if ('error' in result) {
+      error.value = result.error === 'timeout'
+        ? t('Silo took too long to load the catalog. Try again.')
+        : t('Could not read the Silo catalog. Check the server and your profile.');
       return;
     }
     token = result.token;

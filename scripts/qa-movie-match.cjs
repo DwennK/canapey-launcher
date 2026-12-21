@@ -38,6 +38,7 @@ const shot = async (page, name) => {
     });
     page.on('console', (e) => {
       if (['warning', 'error'].includes(e.type())) {
+        if (e.location().url === base + 'api/v2/catalog/query' && /responded with a status of (401|405) /.test(e.text())) return;
         errors.push(e.text());
         console.error(e.text().slice(0, 230));
       }
@@ -65,13 +66,27 @@ const shot = async (page, name) => {
         versions: i === 3 ? [] : [{ path: 'secret-path' }],
       }),
     );
+    let status = 401;
+    const cursors = [];
     await silo.route('**/api/v2/**', (route) => {
       const u = new URL(route.request().url());
       assert.equal(route.request().headers().authorization, 'test-only');
       const movie = films.find((f) => u.pathname.endsWith('/' + f.content_id));
-      const next = u.searchParams.get('cursor');
+      if (movie || u.pathname === '/api/v2/probe') return route.fulfill({ json: movie ?? {} });
+      if (u.pathname === '/api/v2/catalog') {
+        assert.equal(status, 405);
+        return route.fulfill({ json: { items: films } });
+      }
+      assert.equal(u.pathname, '/api/v2/catalog/query');
+      assert.equal(route.request().method(), 'POST');
+      const { cursor: next, limit, ...query } = route.request().postDataJSON();
+      assert.deepEqual(query, { source: 'query', type: 'movie', match: 'all', groups: [], skip_total: true });
+      assert([1, 100].includes(limit));
+      if (status !== 200) return route.fulfill({ status, json: {} });
+      if (limit === 1) return route.fulfill({ json: { items: [] } });
+      cursors.push(next);
       return route.fulfill({
-        json: movie || {
+        json: {
           items: next ? films.slice(2) : films.slice(0, 2),
           page: { next_cursor: 'second', has_more: !next },
         },
@@ -87,6 +102,10 @@ const shot = async (page, name) => {
       localStorage.setItem('refresh_token', 'not-a-token');
       await fetch('/api/v2/probe', { headers: { 'X-Profile-Id': 'qa', Authorization: 'test-only' } });
     });
+    assert.equal(await silo.evaluate(() => window.canapeySiloStatus()), 'sign-in');
+    status = 405;
+    assert.equal(await silo.evaluate(async () => (await window.canapeyMovies()).movies.length), 5);
+    status = 401;
     let invite,
       played,
       stopped = false;
@@ -110,6 +129,7 @@ const shot = async (page, name) => {
       const callbacks = [],
         events = {};
       window.isTauri = true;
+      window.returnHome = () => callbacks[events.home]({ payload: false });
       window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
       window.__TAURI_INTERNALS__ = {
         transformCallback: (fn) => callbacks.push(fn) - 1,
@@ -142,7 +162,15 @@ const shot = async (page, name) => {
       await tv.keyboard.press('ArrowRight');
     assert(await button(tv, 'Movie Match').evaluate((el) => el === document.activeElement));
     await tv.keyboard.press('Enter');
+    await tv.getByText(/Sign in to Silo, choose a profile/).waitFor();
+    await button(tv, 'Open Silo').click();
+    await tv.locator('dialog').waitFor({ state: 'detached' });
+    assert.equal(played.server, 'https://fixture.test/');
+    status = 200;
+    assert.equal(await silo.evaluate(() => window.canapeySiloStatus()), 'connected');
+    await tv.evaluate(() => window.returnHome());
     await tv.getByAltText('Scan to join').waitFor();
+    assert.deepEqual(cursors, [undefined, 'second']);
     await shot(tv, 'lobby');
     assert.match(invite.url, /^http:\/\/127\.0\.0\.1:\d+\/#\w{32}$/);
     const phones = [await create(390, 844, true), await create(360, 740, true)];
@@ -235,6 +263,9 @@ const shot = async (page, name) => {
     await shot(tv, 'lobby-mobile');
     await tv.keyboard.press('Escape');
     await tv.locator('dialog').waitFor({ state: 'detached' });
+    await silo.evaluate(() => localStorage.setItem('profile_id', 'different'));
+    assert.equal(await silo.evaluate(() => window.canapeySiloStatus()), null);
+    assert.equal(await silo.evaluate(() => window.canapeyMovies()), null);
     assert.deepEqual(errors, []);
     console.log('Movie Match OK: 3 modes, reconnect, swipe, undo, private views, saved picks, play, close.');
   } finally {

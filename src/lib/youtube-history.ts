@@ -3,7 +3,7 @@ import { youtubeCards, type YouTubeHistoryCard } from './youtube';
 
 export type YouTubeHistoryRead =
   | { state: 'ready'; cards: YouTubeHistoryCard[] }
-  | { state: 'signed-out' | 'unavailable' | 'busy' };
+  | { state: 'signed-out' | 'consent-required' | 'unavailable' | 'busy' };
 
 const cacheKey = 'canapey-youtube-history-v1';
 const enabledKey = 'canapey-youtube-history-enabled';
@@ -45,7 +45,7 @@ export function useYouTubeHistory(read: () => Promise<YouTubeHistoryRead>) {
       } else if (result.state === 'busy') {
         clearTimeout(retry);
         retry = setTimeout(onFocus, 3500);
-      } else if (result.state === 'signed-out') {
+      } else if (result.state === 'signed-out' || result.state === 'consent-required') {
         clear();
       }
     } catch {
