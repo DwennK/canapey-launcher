@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.2 — 2026-12-25
+
+- Update Tauri to 2.13.1 to address a possible Windows stack overflow in release builds with many native commands and a crash when cleaning up the system tray icon.
+- Update Tokio to 1.55.0 for more resilient background tasks on Windows and Vue to 3.5.48 for rendering fixes, including a Safari workaround for the Movie Match phone client.
+- Use the latest stable pnpm and Rust in CI. Local builds use the installed tools and continue to resolve app dependencies from the lockfiles.
+
 ## 0.15.1 — 2026-12-22
 
 - Fix the settings save error when opening **Services**. Silo and RomM now distinguish a saved server address from a verified connection. Press Home after signing in to check the result.
