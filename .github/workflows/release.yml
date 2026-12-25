@@ -24,9 +24,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ format('refs/tags/{0}', env.RELEASE_TAG) }}
+      # Older tags already specify pnpm in package.json. The action rejects a second version.
+      - name: Select pnpm for the checked-out tag
+        id: pnpm-version
+        run: |
+          node -e "if (!require('./package.json').packageManager) require('node:fs').appendFileSync(process.env.GITHUB_OUTPUT, 'version=latest\n')"
       - uses: pnpm/action-setup@v6.1.1
         with:
-          version: ${{ env.RELEASE_TAG == 'v0.11.0' && '12.15.0' || '' }}
+          version: ${{ steps.pnpm-version.outputs.version }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
