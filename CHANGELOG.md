@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.3 — 2026-12-31
+
+- Keep the Windows title bar hidden when a full-screen window loses focus. Tao 0.38.1 also fixes window state after Win+D and a crash involving dead keys on some keyboard layouts.
+- Release the native WebView container when a full-window web view closes, including when Canapey replaces a Silo or RomM window.
+- Prevent pauses between reads from counting toward the network read timeout during VacuumTube downloads. The overall download time limit still applies.
+
 ## 0.15.2 — 2026-12-25
 
 - Update Tauri to 2.13.1 to address a possible Windows stack overflow in release builds with many native commands and a crash when cleaning up the system tray icon.

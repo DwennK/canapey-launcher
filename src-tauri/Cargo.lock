@@ -500,7 +500,7 @@ dependencies = [
 
 [[package]]
 name = "canapey-launcher"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "axum",
  "base64 0.23.1",
