@@ -1,11 +1,11 @@
 {
-  "version": "0.15.2",
-  "notes": "## Windows stability\n\n- This release includes two Tauri fixes for potential crashes on Windows. One affects release builds that handle many native commands. The other can occur when the app removes its system tray icon.\n- Background tasks now use Tokio 1.55, which handles temporary failures when Windows creates a thread.\n- Movie Match on phones includes a Vue rendering workaround for Safari.\n\n## Building from source\n\nCanapey uses the pnpm and Rust tools installed on your computer. Use the latest stable versions to match CI. Both dependency lockfiles remain in the repository.\n\n## Windows 11 x64\n\nThis experimental prerelease includes a signed Tauri update. The installer has no Windows Authenticode signature. Use `SHA256SUMS.txt` to verify a manual download.\n",
-  "pub_date": "2026-12-25T05:23:03Z",
+  "version": "0.15.3",
+  "notes": "## Windows and full-screen apps\n\n- The title bar stays hidden when another app takes focus from a full-screen window. Windows also reports the correct minimized state after Win+D.\n- Closing a full-window WebView now releases its native container. This applies when Canapey replaces a Silo or RomM window.\n- A keyboard fix prevents a crash that could occur when Windows delivered a dead-key event without the corresponding key press.\n\n## VacuumTube downloads\n\nTime spent processing a downloaded chunk no longer counts toward the network read timeout. The overall download time limit still applies.\n\n## Windows 11 x64\n\nThis experimental prerelease includes a signed Tauri update. The installer has no Windows Authenticode signature. Use `SHA256SUMS.txt` to verify a manual download.\n",
+  "pub_date": "2026-12-31T03:38:25Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSVHNQYXNvd1M2ZmNKOVoyZVJFa2ZVSzQrSW9GdjhrQXZJNUd0TWkzcDlWbk9pcVNuVkdYRUlEcFM4cnBON1N3SFdxVXJ5MmNVazc1OWZ3TEpveUpNSXdNQ24vQXR4WXdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTc2MDQ0CWZpbGU6Q2FuYXBleSBMYXVuY2hlcl8wLjE1LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTUuMgpUdkhvMmVMYjd6MWo2NU5qS1d0bWQzRmYwRWdHRTllVG9XQUE2bnB4aWUrckdxTFNLSWY5eEkrZFQrc29qM2dtZmtxMjU3Z2ZKb093bDZZaSs5UEtBUT09Cg==",
-      "url": "https://github.com/DwennK/canapey-launcher/releases/download/v0.15.2/Canapey.Launcher_0.15.2_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSVHNQYXNvd1M2ZlZyKy9USXlRRXlOZXgybzJKQVJkcTdndHFYeE51QmNPdDBITEl5UXZud1Q2NWlMTndRdkhsZ1hxWEUvSEJDMU1SWXJKbDloSVpzZWhQWEFQamM4OFFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Njg4MTkyCWZpbGU6Q2FuYXBleSBMYXVuY2hlcl8wLjE1LjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMTUuMwpqdy8vV3pNVzVTdjRKci92cTU2YU5sMVR1aGljOXU0SHpIeFlMSXVTdU5oby93Ukwva3NwaFBWanF3eFVoeHFEWFdHNHRkYUZvdUYrYjQxWDdhVElCUT09Cg==",
+      "url": "https://github.com/DwennK/canapey-launcher/releases/download/v0.15.3/Canapey.Launcher_0.15.3_x64-setup.exe"
     }
   }
 }
